@@ -7,7 +7,7 @@ environment {
     MOZ_ENABLE_WAYLAND "1"
 }
 
-spawn-sh-at-startup "dms run"
+spawn-sh-at-startup "dms run --daemon"
 spawn-sh-at-startup "wl-paste --type text --watch cliphist store"
 spawn-sh-at-startup "wl-paste --type image --watch cliphist store"
 spawn-at-startup "pipewire"
@@ -50,6 +50,7 @@ recent-windows {
 }
 
 // Include dms files
+include "dms/binds.kdl"
 include "dms/colors.kdl"
 include "dms/layout.kdl"
 include "dms/alttab.kdl"
