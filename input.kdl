@@ -21,6 +21,8 @@ input {
 
   // warp-mouse-to-focus
   focus-follows-mouse max-scroll-amount="0%"
+  warp-mouse-to-focus
+  workspace-auto-back-and-forth
 }
 
 

@@ -1,131 +1,142 @@
+// DMS Window Rules - Managed by DankMaterialShell
+// Do not edit manually - changes may be overwritten
+
+// @id=dms_rule_0 @name=
 window-rule {
-  match app-id="^spotify$"
-  open-on-workspace "music"
-}
-window-rule {
-  match app-id="^vesktop$"
-  open-on-workspace "apps"
-}
-window-rule {
-  match app-id="^wasistlos$"
-  open-on-workspace "apps"
-}
-window-rule {
-  match app-id="^Todoist$"
-  open-on-workspace "todo"
+    match app-id="^spotify$"
+    open-on-workspace "music"
 }
 
+// @id=dms_rule_1 @name=
 window-rule {
-  match app-id="org.gnome.Nautilus"
-  open-floating true
+    match app-id="^vesktop$"
+    open-on-workspace "apps"
 }
 
+// @id=dms_rule_2 @name=
 window-rule {
-  draw-border-with-background false
+    match app-id="^wasistlos$"
+    open-on-workspace "apps"
 }
 
+// @id=dms_rule_3 @name=
 window-rule {
-  match app-id=r#"zen-browser$"# title="^Picture-in-Picture$"
-  open-floating true
+    match app-id="^Telegram$"
+    open-on-workspace "tele"
 }
 
+// @id=dms_rule_4 @name=
 window-rule {
-  match app-id=r#"^wasistlos$"#
-}
-
-window-rule {
-  geometry-corner-radius 12
-  clip-to-geometry true
-}
-
-window-rule {
-  match app-id="zen-browser" title="^Picture-in-Picture$"
-  match app-id="zen-browser" title="^Library$"
-  open-floating true
-}
-
-window-rule {
-  match app-id="^kitty$" title="^top$"
-  match app-id="^kitty$" title="^btop$"
-  match app-id="^kitty$" title="^htop$"
-  open-floating true
-}
-
-window-rule {
-  match app-id="^kvantummanager$"
-  match app-id="^qt5ct$"
-  match app-id="^qt6ct$"
-  match app-id="^nwg-look$"
-  match app-id="^org.kde.ark$"
-  open-floating true
-}
-
-window-rule {
-  match app-id="kitty" title="pulsemixer"
-  match app-id="^blueman-manager$"
-  match app-id="^nm-applet$"
-  match app-id="^nm-connection-editor$"
-  match app-id="^org.kde.polkit-kde-authentication-agent-1$"
-  open-floating true
-}
-
-window-rule {
-  match title="^Open$"
-  match title="^Choose Files$"
-  match title="^Save As$"
-  match title="^Confirm to replace files$"
-  match title="^File Operation Progress$"
-  match app-id="^xdg-desktop-portal-gtk$"
-  open-floating true
-}
-
-window-rule {
-    match app-id=r#"^org\.wezfurlong\.wezterm$"#
-    default-column-width {}
-}
-window-rule {
-    match app-id=r#"^org\.gnome\."#
-    draw-border-with-background false
-    geometry-corner-radius 12
-    clip-to-geometry true
-}
-window-rule {
-    match app-id=r#"^gnome-control-center$"#
-    match app-id=r#"^pavucontrol$"#
-    match app-id=r#"^nm-connection-editor$"#
-    default-column-width { proportion 0.5; }
-    open-floating false
-}
-window-rule {
-    match app-id=r#"^gnome-calculator$"#
-    match app-id=r#"^galculator$"#
-    match app-id=r#"^blueman-manager$"#
-    match app-id=r#"^org\.gnome\.Nautilus$"#
-    match app-id=r#"^xdg-desktop-portal$"#
+    match app-id="org.gnome.Nautilus"
     open-floating true
 }
+
+// @id=dms_rule_6 @name=
 window-rule {
-    match app-id=r#"^steam$"# title=r#"^notificationtoasts_\d+_desktop$"#
-    default-floating-position x=10 y=10 relative-to="bottom-right"
+    match app-id="zen-browser$" title="^Picture-in-Picture$"
+    open-floating true
+}
+
+// @id=dms_rule_7 @name=
+window-rule {
+    match app-id="^wasistlos$"
+}
+
+// @id=dms_rule_9 @name=
+window-rule {
+    match app-id="zen-browser" title="^Library$"
+    open-floating true
+}
+
+// @id=dms_rule_11 @name=
+window-rule {
+    match app-id="^org.kde.ark$"
+    open-floating true
+}
+
+// @id=dms_rule_13 @name=
+window-rule {
+    match app-id="^xdg-desktop-portal-gtk$" title="^File Operation Progress$"
+    open-floating true
+}
+
+// @id=dms_rule_14 @name=
+window-rule {
+    match app-id="^org\\.wezfurlong\\.wezterm$"
+}
+
+// @id=dms_rule_15 @name=
+window-rule {
+    match app-id="^org\\.gnome\\."
+    geometry-corner-radius 12
+    clip-to-geometry true
+    draw-border-with-background false
+}
+
+// @id=dms_rule_16 @name=
+window-rule {
+    match app-id="^nm-connection-editor$"
+    default-column-width { proportion 0.5; }
+}
+
+// @id=dms_rule_17 @name=
+window-rule {
+    match app-id="^xdg-desktop-portal$"
+    open-floating true
+}
+
+// @id=dms_rule_18 @name=
+window-rule {
+    match app-id="^steam$" title="^notificationtoasts_\\d+_desktop$"
     open-focused false
 }
+
+// @id=dms_rule_19 @name=
 window-rule {
-    match app-id=r#"^org\.wezfurlong\.wezterm$"#
-    match app-id="Alacritty"
-    match app-id="zen"
-    match app-id="com.mitchellh.ghostty"
     match app-id="kitty"
     draw-border-with-background false
 }
+
+// @id=dms_rule_20 @name=
 window-rule {
-    match app-id=r#"firefox$"# title="^Picture-in-Picture$"
-    match app-id="zoom"
-    open-floating true
-}
-// Open dms windows as floating by default
-window-rule {
-    match app-id=r#"org.quickshell$"#
+    match app-id="zoom" title="^Picture-in-Picture$"
     open-floating true
 }
 
+// @id=dms_rule_21 @name=
+window-rule {
+    match app-id="org.quickshell$"
+    open-floating true
+}
 
+// @id=dms_rule_22 @name=Pulsemixer
+window-rule {
+    match app-id="^kitty-pulsemixer$"
+    open-floating true
+    default-column-width { fixed 800; }
+    default-window-height { fixed 600; }
+}
+
+// @id=wr_1772012898466083331 @name=kitty
+window-rule {
+    match app-id="^kitty-bc-calculator$"
+    open-floating true
+    open-focused true
+    default-column-width { fixed 800; }
+    default-window-height { fixed 600; }
+    geometry-corner-radius 0
+}
+
+// @id=wr_1772014696520104562 @name=blueman-manager
+window-rule {
+    match app-id="^blueman-manager$"
+    open-floating true
+}
+
+// @id=wr_1772095953800515994 @name=brightness-control
+window-rule {
+    match app-id="^kitty-brightness-control$"
+    open-floating true
+    default-column-width { fixed 800; }
+    default-window-height { fixed 600; }
+}
