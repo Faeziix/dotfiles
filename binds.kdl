@@ -109,7 +109,7 @@ binds {
 
   Mod+Ctrl+F { expand-column-to-available-width; }
 
-  Mod+Shift+C { center-visible-columns; }
+  Mod+Alt+C { center-visible-columns; }
 
   Mod+Minus { set-column-width "-10%"; }
   Mod+Equal { set-column-width "+10%"; }
@@ -128,20 +128,20 @@ binds {
   Mod+Shift+E { quit; }
   Ctrl+Alt+Delete hotkey-overlay-title="Task Manager" { spawn "dms" "ipc" "call" "processlist" "focusOrToggle"; }
 
-  Mod+M { spawn-sh "niri-workspace-launcher music"; }
-  Mod+Alt+M { move-window-to-workspace "music"; }
+  Mod+M { spawn-sh "~/.config/niri/scripts/niri-workspace-launcher m"; }
+  Mod+Alt+M { move-window-to-workspace "m"; }
 
-  Mod+R { spawn-sh "niri-workspace-launcher apps"; }
-  Mod+Alt+R { move-window-to-workspace "apps"; }
+  Mod+R { spawn-sh "~/.config/niri/scripts/niri-workspace-launcher r"; }
+  Mod+Alt+R { move-window-to-workspace "r"; }
 
-  Mod+S { spawn-sh "niri-workspace-launcher tele"; }
-  Mod+Alt+S { move-window-to-workspace "tele"; }
+  Mod+S { spawn-sh "~/.config/niri/scripts/niri-workspace-launcher s"; }
+  Mod+Alt+S { move-window-to-workspace "s"; }
 
-  Mod+B { spawn-sh "niri-workspace-launcher browser"; }
-  Mod+Alt+B { move-window-to-workspace "browser"; }
+  Mod+B { spawn-sh "~/.config/niri/scripts/niri-workspace-launcher b"; }
+  Mod+Alt+B { move-window-to-workspace "b"; }
 
-  Mod+T { spawn-sh "niri-workspace-launcher terminal"; }
-  Mod+Alt+T { move-window-to-workspace "terminal"; }
+  Mod+T { spawn-sh "~/.config/niri/scripts/niri-workspace-launcher t"; }
+  Mod+Alt+T { move-window-to-workspace "t"; }
 
   Mod+Backspace { spawn-sh "wlogout --layout ~/.config/wlogout/layout_1"; }
 
@@ -151,4 +151,15 @@ binds {
     spawn "sh" "-c" "col=$(niri msg focused-window | grep -oP '(?<=column )\\d+') && { [ \"$col\" -eq 1 ] && { niri msg action move-column-right && niri msg action focus-column-left; } || { niri msg action move-column-left && niri msg action focus-column-right; }; }"
   }
 
+  Mod+A { spawn "/home/faezix/Work/projects/stt/dictate/toggle.sh"; }
+
+  Mod+Shift+C { spawn "/home/faezix/.scripts/ocr.sh"; }
+
+  Mod+Alt+V hotkey-overlay-title="Download Clipboard URL" {
+    spawn-sh "$HOME/.scripts/download.sh --temp --notify";
+  }
+
+  Mod+Alt+U hotkey-overlay-title="Focus Urgent Window" {
+    spawn-sh "niri msg -j windows | jq -r '[.[] | select(.is_urgent)][0].id // empty' | xargs -r -I{} niri msg action focus-window --id {}";
+  }
 }
