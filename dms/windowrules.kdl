@@ -10,19 +10,19 @@ window-rule {
 // @id=dms_rule_1 @name=
 window-rule {
     match app-id="^vesktop$"
-    open-on-workspace "apps"
+    open-on-workspace "r"
 }
 
 // @id=dms_rule_2 @name=
 window-rule {
-    match app-id="^wasistlos$"
-    open-on-workspace "apps"
+    match app-id="^zapzap$"
+    open-on-workspace "r"
 }
 
 // @id=dms_rule_3 @name=
 window-rule {
     match app-id="^Telegram$"
-    open-on-workspace "tele"
+    open-on-workspace "s"
 }
 
 // @id=dms_rule_4 @name=
@@ -139,4 +139,20 @@ window-rule {
     open-floating true
     default-column-width { fixed 800; }
     default-window-height { fixed 600; }
+}
+
+// @id=wr_1776415918926211234 @name=dev.noctalia.noctalia-qs
+window-rule {
+    match app-id="^dev.noctalia.noctalia-qs$"
+    open-floating true
+    default-column-width { fixed 1200; }
+    default-window-height { fixed 1000; }
+}
+
+// @id=wr_1784013756070562675 @name=com.danklinux.dms
+window-rule {
+    match app-id="^com.danklinux.dms$" is-floating=false is-focused=false
+    open-floating true
+    default-column-width { fixed 1200; }
+    default-window-height { fixed 800; }
 }

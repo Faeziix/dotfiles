@@ -1,15 +1,15 @@
-workspace "browser" {
-  open-on-output "DP-4"
+workspace "b" {
+  open-on-output "PNP(BNQ) BenQ GW2480 ET57P00673SL0"
 }
-workspace "terminal" {
-  open-on-output "DP-3"
+workspace "t" {
+  open-on-output "HKC OVERSEAS LIMITED G2511E 0000000000001"
 }
-workspace "apps" {
-  open-on-output "DP-3"
+workspace "r" {
+  open-on-output "HKC OVERSEAS LIMITED G2511E 0000000000001"
 }
-workspace "tele" {
-  open-on-output "DP-3"
+workspace "s" {
+  open-on-output "HKC OVERSEAS LIMITED G2511E 0000000000001"
 }
-workspace "music" {
-  open-on-output "DP-3"
+workspace "m" {
+  open-on-output "HKC OVERSEAS LIMITED G2511E 0000000000001"
 }

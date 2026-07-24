@@ -6,6 +6,7 @@ environment {
     QT_WAYLAND_DISABLE_WINDOWDECORATION "1"
     QT_QPA_PLATFORMTHEME "qt5ct"
     MOZ_ENABLE_WAYLAND "1"
+    GTK_USE_PORTAL "1"
 }
 
 spawn-sh-at-startup "dms run --daemon"
@@ -13,7 +14,7 @@ spawn-sh-at-startup "wl-paste --type text --watch cliphist store"
 spawn-sh-at-startup "wl-paste --type image --watch cliphist store"
 spawn-at-startup "pipewire"
 spawn-at-startup "pipewire-pulse"
-spawn-at-startup "wireplumber"
+spawn-sh-at-startup "~/.local/bin/start-wireplumber.sh"
 spawn-at-startup "mpris-proxy"
 spawn-at-startup "kdeconnect-indicator"
 spawn-at-startup "blueman-applet"
@@ -28,7 +29,10 @@ spawn-sh-at-startup "dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURR
 spawn-sh-at-startup "dbus-update-activation-environment --all --systemd"
 
 debug {
-  honor-xdg-activation-with-invalid-serial
+  // Disabled: lets any unfocused app steal focus (e.g. Brave grabbing focus on
+  // every Claude browser-extension action). Re-enable if clicking tray icons /
+  // notifications no longer focuses apps like Telegram or Discord.
+  // honor-xdg-activation-with-invalid-serial
 }
 
 hotkey-overlay {
@@ -65,3 +69,6 @@ include "animations.kdl"
 include "input.kdl"
 include "layout.kdl"
 include "outputs.kdl"
+
+// include "./noctalia.kdl"
+
