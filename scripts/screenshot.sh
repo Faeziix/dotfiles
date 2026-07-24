@@ -17,7 +17,19 @@ screenshot_monitor() {
 }
 
 screenshot_window() {
+  local before after i
+  before=$(wl-paste --type image/png 2>/dev/null | sha256sum | cut -d' ' -f1) || before=""
+
   niri msg action screenshot-window --write-to-disk false
+
+  for i in $(seq 1 100); do
+    after=$(wl-paste --type image/png 2>/dev/null | sha256sum | cut -d' ' -f1) || after=""
+    if [ -n "$after" ] && [ "$after" != "$before" ]; then
+      break
+    fi
+    sleep 0.05
+  done
+
   wl-paste --type image/png > "$TEMP_FILE"
   handle_notification
 }
@@ -38,13 +50,21 @@ handle_notification() {
     --icon=image-x-generic \
     "Screenshot captured" \
     "Copied to clipboard" \
+    --action="save=Save" \
     --action="edit=Edit in Swappy" \
     --wait) || true
 
-  if [ "$action" = "edit" ]; then
-    swappy -f "$TEMP_FILE" \
-      -o "$SCREENSHOT_DIR/swappy-$TIMESTAMP.png"
-  fi
+  case "$action" in
+    save)
+      cp -- "$TEMP_FILE" "$SCREENSHOT_DIR/Screenshot-$TIMESTAMP.png"
+      notify-send --app-name="Screenshot" --icon=image-x-generic \
+        "Screenshot saved" "$SCREENSHOT_DIR/Screenshot-$TIMESTAMP.png"
+      ;;
+    edit)
+      swappy -f "$TEMP_FILE" \
+        -o "$SCREENSHOT_DIR/swappy-$TIMESTAMP.png"
+      ;;
+  esac
 
   rm -f "$TEMP_FILE"
 }
