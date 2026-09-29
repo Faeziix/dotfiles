@@ -148,7 +148,7 @@ binds {
   Mod+X { toggle-window-floating; }
 
   Mod+Space hotkey-overlay-title="Swap Column" {
-    spawn "sh" "-c" "col=$(niri msg focused-window | grep -oP '(?<=column )\\d+') && { [ \"$col\" -eq 1 ] && { niri msg action move-column-right && niri msg action focus-column-left; } || { niri msg action move-column-left && niri msg action focus-column-right; }; }"
+    spawn "sh" "-c" "col=$(niri msg focused-window | grep -oP '(?<=column )\\d+') && { [ \"$col\" -eq 1 ] && niri msg action move-column-right || niri msg action move-column-left; }"
   }
 
   Mod+A { spawn "/home/faezix/Work/projects/stt/dictate/toggle.sh"; }
