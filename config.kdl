@@ -15,6 +15,7 @@ spawn-sh-at-startup "wl-paste --type image --watch cliphist store"
 spawn-at-startup "pipewire"
 spawn-at-startup "pipewire-pulse"
 spawn-sh-at-startup "~/.local/bin/start-wireplumber.sh"
+spawn-sh-at-startup "~/.local/bin/start-mic-chain.sh"
 spawn-at-startup "mpris-proxy"
 spawn-at-startup "kdeconnect-indicator"
 spawn-at-startup "blueman-applet"
@@ -47,8 +48,6 @@ screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 // Override to disable super+tab
 recent-windows {
     binds {
-        Alt+Tab         { next-window scope="output"; }
-        Alt+Shift+Tab   { previous-window scope="output"; }
         Alt+grave       { next-window filter="app-id"; }
         Alt+Shift+grave { previous-window filter="app-id"; }
     }

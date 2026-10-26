@@ -19,3 +19,21 @@ window-rule {
       xray false
   }
 }
+
+window-rule {
+    match app-id="^kitty-pulsemixer$"
+    background-effect {
+      blur true
+      xray false
+  }
+}
+
+// Blur behind the whisper dictation preview overlay (dictate/preview.py).
+layer-rule {
+    match namespace="^whisper-dictate$"
+    geometry-corner-radius 14
+    background-effect {
+      blur true
+      xray false
+  }
+}

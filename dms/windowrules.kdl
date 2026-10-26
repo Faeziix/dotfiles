@@ -156,3 +156,15 @@ window-rule {
     default-column-width { fixed 1200; }
     default-window-height { fixed 800; }
 }
+
+// @id=dms-floating-windows @name=DMS Floating Windows
+window-rule {
+    match app-id="^com.danklinux.dms$"
+    open-floating true
+}
+
+// @id=wr_1792660244322470696 @name=Spotify
+window-rule {
+    match app-id="^Spotify$"
+    open-fullscreen true
+}
