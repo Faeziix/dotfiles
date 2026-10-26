@@ -1,0 +1,81 @@
+diff -ruN a/Modules/DankIsland/Activities/NotificationExpanded.qml b/Modules/DankIsland/Activities/NotificationExpanded.qml
+--- a/Modules/DankIsland/Activities/NotificationExpanded.qml	2026-10-26 13:44:08.834525790 +0400
++++ b/Modules/DankIsland/Activities/NotificationExpanded.qml	2026-10-26 13:44:16.704739854 +0400
+@@ -127,16 +127,22 @@
+                 onClicked: root.notificationModel.dismiss()
+             }
+ 
+-            DankButton {
+-                visible: root.notificationModel.hasAction
+-                height: parent.height
+-                radius: height / 2
+-                text: root.notificationModel.actionLabel
+-                backgroundColor: Theme.primary
+-                textColor: Theme.onPrimary
+-                buttonHeight: parent.height
+-                horizontalPadding: Theme.spacingL
+-                onClicked: root.notificationModel.activate()
++            Repeater {
++                model: root.notificationModel.actionLabels
++
++                DankButton {
++                    required property string modelData
++                    required property int index
++
++                    height: actions.height
++                    radius: height / 2
++                    text: modelData
++                    backgroundColor: Theme.primary
++                    textColor: Theme.onPrimary
++                    buttonHeight: actions.height
++                    horizontalPadding: Theme.spacingL
++                    onClicked: root.notificationModel.invokeAction(index)
++                }
+             }
+         }
+     }
+diff -ruN a/Modules/DankIsland/IslandNotificationSource.qml b/Modules/DankIsland/IslandNotificationSource.qml
+--- a/Modules/DankIsland/IslandNotificationSource.qml	2026-10-26 13:44:08.833762433 +0400
++++ b/Modules/DankIsland/IslandNotificationSource.qml	2026-10-26 13:44:25.429473763 +0400
+@@ -21,6 +21,7 @@
+     property string fallbackIcon: "material:notifications"
+     property string fallbackText: ""
+     property string actionLabel: ""
++    property var actionLabels: []
+     property bool critical: false
+     property bool important: false
+ 
+@@ -42,6 +43,7 @@
+         fallbackIcon = "material:notifications";
+         fallbackText = "";
+         actionLabel = "";
++        actionLabels = [];
+         critical = false;
+         important = false;
+     }
+@@ -91,7 +93,8 @@
+         critical = isCritical;
+         important = !isCritical && wrapper.urgency === NotificationUrgency.Normal && fallbackIcon.startsWith("material:battery");
+         const actions = wrapper.actions || [];
+-        actionLabel = actions.length > 0 ? (actions[0].text || I18n.tr("Open", "island notification face: default action button")) : "";
++        actionLabels = Array.from(actions, action => action.text || I18n.tr("Open", "island notification face: default action button"));
++        actionLabel = actionLabels.length > 0 ? actionLabels[0] : "";
+         controller.notificationTimeout = wrapperTimeout(wrapper);
+         const accepted = controller.requestNotification(isCritical);
+         applyWrapperTimeoutHold();
+@@ -120,9 +123,13 @@
+     }
+ 
+     function activate() {
++        invokeAction(0);
++    }
++
++    function invokeAction(actionIndex) {
+         const actions = currentWrapper?.actions || [];
+-        if (actions.length > 0)
+-            actions[0].invoke();
++        if (actionIndex < actions.length)
++            actions[actionIndex].invoke();
+         dismiss();
+     }
+ 

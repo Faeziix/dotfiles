@@ -9,7 +9,7 @@ environment {
     GTK_USE_PORTAL "1"
 }
 
-spawn-sh-at-startup "dms run --daemon"
+spawn-sh-at-startup "~/.config/niri/scripts/dms-run-patched"
 spawn-sh-at-startup "wl-paste --type text --watch cliphist store"
 spawn-sh-at-startup "wl-paste --type image --watch cliphist store"
 spawn-at-startup "pipewire"
