@@ -2,7 +2,6 @@ input {
   keyboard {
     xkb {
       layout "us,ir"
-      options "grp:toggle"
     }
     repeat-delay  250
     repeat-rate  70
