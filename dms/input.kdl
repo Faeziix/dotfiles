@@ -5,7 +5,8 @@
 
 input {
     mouse {
-        accel-speed 0.0
+        accel-speed -0.3
+        accel-profile "flat"
     }
     touchpad {
         tap
@@ -13,5 +14,9 @@ input {
         natural-scroll
         dwt
     }
+    keyboard {
+        xkb {
+            layout "us,ir"
+        }
+    }
 }
-

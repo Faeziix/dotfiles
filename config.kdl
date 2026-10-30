@@ -16,7 +16,7 @@ spawn-at-startup "pipewire"
 spawn-at-startup "pipewire-pulse"
 spawn-sh-at-startup "~/.local/bin/start-wireplumber.sh"
 spawn-sh-at-startup "~/.local/bin/start-mic-chain.sh"
-spawn-at-startup "mpris-proxy"
+// spawn-at-startup "mpris-proxy"
 spawn-at-startup "kdeconnect-indicator"
 spawn-at-startup "blueman-applet"
 spawn-at-startup "deepcool-digital-linux"
@@ -71,3 +71,4 @@ include "outputs.kdl"
 
 // include "./noctalia.kdl"
 
+include "dms/input.kdl"
