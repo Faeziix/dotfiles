@@ -10,6 +10,7 @@ environment {
 }
 
 spawn-sh-at-startup "~/.config/niri/scripts/dms-run-patched"
+spawn-sh-at-startup "~/.config/niri/scripts/alt-shift-layout"
 spawn-sh-at-startup "wl-paste --type text --watch cliphist store"
 spawn-sh-at-startup "wl-paste --type image --watch cliphist store"
 spawn-at-startup "pipewire"
