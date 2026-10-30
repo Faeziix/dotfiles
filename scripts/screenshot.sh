@@ -7,20 +7,24 @@ TEMP_FILE="/tmp/screenshot-$TIMESTAMP.png"
 
 mkdir -p "$SCREENSHOT_DIR"
 
+# Use niri's own screenshot actions rather than grim: grim goes through
+# wlr-screencopy, which niri reports as a screencast, and DMS then holds
+# Do Not Disturb for a few seconds and swallows the notification popup.
 screenshot_monitor() {
-  local output full_output
-  full_output=$(niri msg focused-output)
-  output=$(echo "$full_output" | head -1 | sed 's/.*(\(.*\))/\1/')
-  grim -o "$output" "$TEMP_FILE"
-  wl-copy < "$TEMP_FILE"
+  niri_capture screenshot-screen --show-pointer false
   handle_notification
 }
 
 screenshot_window() {
+  niri_capture screenshot-window
+  handle_notification
+}
+
+niri_capture() {
   local before after i
   before=$(wl-paste --type image/png 2>/dev/null | sha256sum | cut -d' ' -f1) || before=""
 
-  niri msg action screenshot-window --write-to-disk false
+  niri msg action "$@" --write-to-disk false
 
   for i in $(seq 1 100); do
     after=$(wl-paste --type image/png 2>/dev/null | sha256sum | cut -d' ' -f1) || after=""
@@ -31,7 +35,6 @@ screenshot_window() {
   done
 
   wl-paste --type image/png > "$TEMP_FILE"
-  handle_notification
 }
 
 screenshot_area() {
