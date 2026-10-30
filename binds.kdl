@@ -17,6 +17,7 @@ binds {
   Mod+Shift+P hotkey-overlay-title="Pick Color (HEX)" { spawn-sh "hyprpicker -a"; }
   Mod+Y hotkey-overlay-title="Browse Wallpapers" { spawn "dms" "ipc" "call" "dankdash" "wallpaper"; }
   Mod+Shift+N hotkey-overlay-title="Notepad" { spawn "dms" "ipc" "call" "notepad" "toggle"; }
+  Mod+Alt+E hotkey-overlay-title="Emoji Picker" { spawn "dms" "ipc" "call" "emojiPicker" "toggle"; }
 
   Mod+P hotkey-overlay-title="Pause Music" { spawn "dms" "ipc" "call" "mpris" "playPause"; }
   Mod+BracketLeft hotkey-overlay-title="Previous Music" { spawn "dms" "ipc" "call" "mpris" "previous"; }
