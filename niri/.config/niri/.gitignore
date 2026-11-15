@@ -4,3 +4,4 @@
 *.bak*
 *.backup*
 __pycache__/
+.claude/
