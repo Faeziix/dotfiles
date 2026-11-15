@@ -207,6 +207,20 @@ step_system() {
     did "installed /etc/keyd/default.conf"
   fi
 
+  # On OpenRC the login manager must start niri inside its own D-Bus session.
+  # The pacman hook re-applies this after every niri upgrade.
+  local hook_source="$REPO_DIR/system/etc/pacman.d/hooks/niri-session-fix.hook"
+  local niri_session=/usr/share/wayland-sessions/niri.desktop
+  local niri_exec='Exec=dbus-launch --exit-with-session niri --session'
+  if ! cmp -s "$hook_source" /etc/pacman.d/hooks/niri-session-fix.hook 2>/dev/null; then
+    run sudo install -Dm644 "$hook_source" /etc/pacman.d/hooks/niri-session-fix.hook
+    did "installed the niri session pacman hook"
+  fi
+  if [ -f "$niri_session" ] && ! grep -qxF "$niri_exec" "$niri_session"; then
+    run sudo sed -i "s|^Exec=.*|$niri_exec|" "$niri_session"
+    did "set the niri login session to: ${niri_exec#Exec=}"
+  fi
+
   local service runlevel
   while read -r service runlevel; do
     case $service in '' | '#'*) continue ;; esac

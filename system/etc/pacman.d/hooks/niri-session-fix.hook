@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = niri
+Target = niri-git
+
+[Action]
+Description = Patching niri.desktop: replacing Exec with dbus-launch session
+When = PostTransaction
+Exec = /bin/sed -i 's|^Exec=.*|Exec=dbus-launch --exit-with-session niri --session|' /usr/share/wayland-sessions/niri.desktop
