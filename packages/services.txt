@@ -1,0 +1,13 @@
+# OpenRC services enabled by bootstrap: <service> <runlevel>
+elogind boot
+dbus default
+NetworkManager default
+bluetoothd default
+alsasound default
+keyd default
+sddm default
+sshd default
+power-profiles-daemon default
+thermald default
+cpupower default
+lm_sensors default

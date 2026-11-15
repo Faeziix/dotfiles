@@ -1,0 +1,210 @@
+#!/usr/bin/env bash
+# Set a machine up from this repo.
+#
+#   ./bootstrap.sh            run every step
+#   ./bootstrap.sh links      only link configs into $HOME
+#   ./bootstrap.sh packages   only install packages
+#   ./bootstrap.sh system     only keyd config, services, login shell
+#   ./bootstrap.sh check      change nothing, report what each step would do
+#
+# Safe to run again: existing files are never overwritten. Anything in the way
+# is reported, and moved aside only for niri and dms (to <name>.pre-dotfiles).
+set -euo pipefail
+
+readonly REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly HOST_NAME="$(cat /etc/hostname 2>/dev/null || uname -n)"
+readonly REQUIRED_PACMAN_REPOS=(world galaxy extra multilib chaotic-aur)
+DRY_RUN=0
+
+say()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+note() { printf '    %s\n' "$*"; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+run()  { if [ "$DRY_RUN" = 1 ]; then note "would run: $*"; else "$@"; fi; }
+did()  { [ "$DRY_RUN" = 1 ] || note "$*"; }
+
+# --- links -------------------------------------------------------------------
+
+# Link one repo path into $HOME. Never overwrites: a different file already
+# there is reported and left alone.
+link_path() {
+  local source_path=$1 target_path=$2
+  if [ -L "$target_path" ] && [ "$(readlink -f "$target_path")" = "$(readlink -f "$source_path")" ]; then
+    return 0
+  fi
+  if [ -e "$target_path" ] || [ -L "$target_path" ]; then
+    warn "kept existing $target_path (not linked to $source_path)"
+    return 0
+  fi
+  run mkdir -p "$(dirname "$target_path")"
+  run ln -s "$source_path" "$target_path"
+  did "linked $target_path"
+}
+
+# Link every entry of a repo directory into the matching $HOME directory.
+link_children() {
+  local source_dir=$1 target_dir=$2 entry
+  [ -d "$source_dir" ] || return 0
+  for entry in "$source_dir"/* "$source_dir"/.[!.]*; do
+    [ -e "$entry" ] || continue
+    link_path "$entry" "$target_dir/$(basename "$entry")"
+  done
+}
+
+# niri and dms are linked as whole directories so files DMS rewrites
+# (colors, binds, settings) stay inside the repo. A real directory already in
+# place is moved aside first.
+link_whole_dir() {
+  local source_dir=$1 target_dir=$2
+  if [ -d "$target_dir" ] && [ ! -L "$target_dir" ]; then
+    local backup_dir="$target_dir.pre-dotfiles"
+    if [ -e "$backup_dir" ]; then
+      warn "kept existing $target_dir ($backup_dir is already there, move it away first)"
+      return 0
+    fi
+    run mv "$target_dir" "$backup_dir"
+    did "moved old $target_dir to $backup_dir"
+    if [ "$DRY_RUN" = 1 ]; then note "would run: ln -s $source_dir $target_dir"; return 0; fi
+  fi
+  link_path "$source_dir" "$target_dir"
+}
+
+# Monitor layout differs per machine, so outputs.kdl is not tracked. Seed it
+# from hosts/<hostname>/, falling back to hosts/default/.
+seed_niri_host_files() {
+  local niri_dir="$REPO_DIR/niri/.config/niri" host_dir
+  host_dir="$niri_dir/hosts/$HOST_NAME"
+  [ -d "$host_dir" ] || host_dir="$niri_dir/hosts/default"
+  if [ ! -e "$niri_dir/outputs.kdl" ]; then
+    run cp "$host_dir/outputs.kdl" "$niri_dir/outputs.kdl"
+    did "created niri outputs.kdl from ${host_dir##*/hosts/}"
+  fi
+  if [ ! -e "$niri_dir/dms/outputs.kdl" ]; then
+    run cp "$host_dir/dms-outputs.kdl" "$niri_dir/dms/outputs.kdl"
+    did "created niri dms/outputs.kdl from ${host_dir##*/hosts/}"
+  fi
+}
+
+step_links() {
+  say "Linking configs into $HOME"
+  if [ -f "$REPO_DIR/.gitmodules" ] && [ -z "$(ls -A "$REPO_DIR/configs/.config/nvim" 2>/dev/null)" ]; then
+    run git -C "$REPO_DIR" submodule update --init --recursive ||
+      warn "some submodules could not be fetched (nvim needs the github-personal SSH key)"
+  fi
+  seed_niri_host_files
+  link_whole_dir "$REPO_DIR/niri/.config/niri" "$HOME/.config/niri"
+  link_whole_dir "$REPO_DIR/dms/.config/dms" "$HOME/.config/dms"
+  link_path "$HOME/.config/dms" "$HOME/.config/DankMaterialShell"
+  link_children "$REPO_DIR/configs/.config" "$HOME/.config"
+  link_path "$REPO_DIR/kitty/.config/kitty" "$HOME/.config/kitty"
+  link_children "$REPO_DIR/bin/.local/bin" "$HOME/.local/bin"
+  link_children "$REPO_DIR/fonts/.local/share/fonts" "$HOME/.local/share/fonts"
+  link_path "$REPO_DIR/scripts/.scripts" "$HOME/.scripts"
+  command -v fc-cache >/dev/null && run fc-cache -f >/dev/null 2>&1 || true
+}
+
+# --- packages ----------------------------------------------------------------
+
+# Package names from a list file, minus comments and (off the PC) pc-only ones.
+wanted_packages() {
+  local list_file=$1
+  if [ "$HOST_NAME" = "PC" ]; then
+    grep -vE '^\s*(#|$)' "$list_file"
+  else
+    grep -vE '^\s*(#|$)' "$list_file" |
+      grep -vxFf <(grep -vE '^\s*(#|$)' "$REPO_DIR/packages/pc-only.txt")
+  fi
+}
+
+check_pacman_repos() {
+  local repo missing=()
+  for repo in "${REQUIRED_PACMAN_REPOS[@]}"; do
+    grep -q "^\[$repo\]" /etc/pacman.conf || missing+=("$repo")
+  done
+  if [ "${#missing[@]}" -gt 0 ]; then
+    warn "pacman repos missing from /etc/pacman.conf: ${missing[*]}"
+    warn "enable them first (artix-archlinux-support for extra/multilib, https://aur.chaotic.cx for chaotic-aur)"
+    return 1
+  fi
+}
+
+step_packages() {
+  say "Installing packages"
+  check_pacman_repos || return 1
+  local to_install not_in_repos
+  to_install=$(comm -12 <(wanted_packages "$REPO_DIR/packages/native.txt" | sort) <(pacman -Slq | sort -u) |
+    grep -vxFf <(pacman -Qq) || true)
+  not_in_repos=$(comm -23 <(wanted_packages "$REPO_DIR/packages/native.txt" | sort) <(pacman -Slq | sort -u) || true)
+  [ -n "$not_in_repos" ] && warn "not in this machine's repos, skipped: $(echo $not_in_repos)"
+  if [ -n "$to_install" ]; then
+    note "repo packages to install: $(echo "$to_install" | wc -l)"
+    # shellcheck disable=SC2086
+    run sudo pacman -S --needed --noconfirm $to_install
+  else
+    note "repo packages: nothing to install"
+  fi
+
+  command -v paru >/dev/null || run sudo pacman -S --needed --noconfirm paru
+  local aur_to_install
+  aur_to_install=$(wanted_packages "$REPO_DIR/packages/aur.txt" | grep -vxFf <(pacman -Qq) || true)
+  if [ -n "$aur_to_install" ]; then
+    note "AUR packages to install: $(echo "$aur_to_install" | wc -l)"
+    # One at a time, so one broken AUR build does not stop the rest.
+    local package failed=()
+    for package in $aur_to_install; do
+      run paru -S --needed --noconfirm --skipreview "$package" || failed+=("$package")
+    done
+    [ "${#failed[@]}" -gt 0 ] && warn "AUR packages that failed to build: ${failed[*]}"
+  else
+    note "AUR packages: nothing to install"
+  fi
+  return 0
+}
+
+# --- system ------------------------------------------------------------------
+
+step_system() {
+  say "System setup (keyd, services, shell)"
+  local keyd_source="$REPO_DIR/system/etc/keyd/default.conf"
+  if ! cmp -s "$keyd_source" /etc/keyd/default.conf 2>/dev/null; then
+    [ -e /etc/keyd/default.conf ] && run sudo cp -p /etc/keyd/default.conf /etc/keyd/default.conf.pre-dotfiles
+    run sudo install -Dm644 "$keyd_source" /etc/keyd/default.conf
+    did "installed /etc/keyd/default.conf"
+  fi
+
+  local service runlevel
+  while read -r service runlevel; do
+    case $service in '' | '#'*) continue ;; esac
+    if [ ! -e "/etc/init.d/$service" ]; then
+      warn "no init script for $service, skipped"
+    elif ! rc-update show "$runlevel" | grep -qw "$service"; then
+      run sudo rc-update add "$service" "$runlevel"
+    fi
+  done < "$REPO_DIR/packages/services.txt"
+
+  local group
+  for group in input i2c; do
+    getent group "$group" >/dev/null && ! id -nG | grep -qw "$group" &&
+      run sudo usermod -aG "$group" "$USER"
+  done
+  if [ "$(getent passwd "$USER" | cut -d: -f7)" != /usr/bin/zsh ] && [ -x /usr/bin/zsh ]; then
+    run sudo chsh -s /usr/bin/zsh "$USER"
+  fi
+  return 0
+}
+
+# --- main --------------------------------------------------------------------
+
+main() {
+  local step=${1:-all}
+  case $step in
+    links) step_links ;;
+    packages) step_packages ;;
+    system) step_system ;;
+    check) DRY_RUN=1; step_packages || true; step_links; step_system ;;
+    all) step_packages; step_links; step_system ;;
+    *) echo "usage: $0 [all|links|packages|system|check]" >&2; exit 2 ;;
+  esac
+  say "Done ($step)"
+}
+
+main "$@"

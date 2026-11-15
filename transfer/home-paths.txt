@@ -1,0 +1,76 @@
+# Private or bulky things that stay out of this public repo.
+# transfer/push-to-machine copies them to another machine over SSH.
+# Paths are relative to $HOME. A missing path is skipped.
+
+# identities and secrets
+.ssh
+.gitconfig
+.config/git
+.zshenv
+.config/zsh/.secrets
+.p10k.zsh
+.config/gh
+
+# shell history and state
+.config/zsh/.zhistory
+.config/atuin
+.local/share/atuin
+.local/share/zoxide
+
+# own scripts and patched binaries
+.local/bin
+.local/share/bin
+.local/share/espanso-ctrl-backspace.patch
+Work/projects/stt/dictate
+
+# desktop: text expansion, audio, look and feel
+.config/espanso
+.config/dms/plugins
+.config/pipewire
+.config/wireplumber
+.config/easyeffects
+.config/wlogout
+.config/bc
+.config/qt5ct
+.config/qt6ct
+.config/Kvantum
+.config/gtk-3.0
+.config/gtk-4.0
+.config/gtkrc
+.config/gtkrc-2.0
+.gtkrc-2.0
+.config/kdeglobals
+.config/dolphinrc
+.config/matugen
+.config/environment.d
+.config/xdg-desktop-portal
+.config/mimeapps.list
+.config/user-dirs.dirs
+.themes
+.icons
+.local/share/icons
+.local/share/themes
+Pictures/BingWallpaper
+
+# terminal tools
+.config/yazi
+.config/btop
+.config/zathura
+.config/lazygit
+.config/fastfetch
+.config/starship-prompt
+.config/carapace
+.config/lsd
+.config/mpv
+.config/keyboard-middleware
+vimwiki
+
+# browsers
+.zen
+.config/BraveSoftware
+
+# AI tools
+.claude
+.claude.json
+.codex
+.config/opencode

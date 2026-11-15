@@ -1,0 +1,26 @@
+# Not worth copying: caches, logs, backups, session transcripts.
+__pycache__/
+*.log
+*.log.*
+*.bak
+*.bak-*
+*.backup*
+*.sync-conflict-*
+.claude/projects/*/*.jsonl
+.claude/projects/*/*-*-*-*-*/
+.claude/file-history/
+.claude/downloads/
+.claude/backups/
+.claude/shell-snapshots/
+.claude/skills-archive/
+.claude/debug/
+.codex/sessions/
+.codex/log/
+.zen/*/storage/default/*/cache/
+.zen/*/cache2/
+.config/BraveSoftware/*/*/Cache/
+.config/BraveSoftware/*/*/Code Cache/
+.config/BraveSoftware/*/*/Service Worker/CacheStorage/
+.config/BraveSoftware/*/component_crx_cache/
+.local/bin/espanso.*
+.local/bin/*.bak
