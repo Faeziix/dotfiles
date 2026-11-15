@@ -4,7 +4,6 @@ atuin
 bat
 bc
 bemoji
-bibata-cursor-theme
 blueman
 brave-bin
 brightnessctl
