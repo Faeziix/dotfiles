@@ -59,3 +59,7 @@ eval "$(zoxide init zsh)"
 
 # you-should-use — remind me when an alias exists for what I typed
 source /usr/share/zsh/plugins/zsh-you-should-use/you-should-use.plugin.zsh
+
+# gregg-hints — same idea for espanso Gregg briefs: "You should use: gv".
+# Must load here, before zsh-vi-mode initialises on the first prompt.
+# source "$ZDOTDIR/lib/gregg-hints.zsh"   # off: the DMS greggHints overlay covers the terminal too
