@@ -9,6 +9,8 @@
 #
 # Safe to run again: existing files are never overwritten. Anything in the way
 # is reported, and moved aside only for niri and dms (to <name>.pre-dotfiles).
+# To replace what is in the way, name a place to move it to:
+#   BACKUP_DIR=~/pre-sync-backup ./bootstrap.sh links
 set -euo pipefail
 
 readonly REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,8 +34,14 @@ link_path() {
     return 0
   fi
   if [ -e "$target_path" ] || [ -L "$target_path" ]; then
-    warn "kept existing $target_path (not linked to $source_path)"
-    return 0
+    if [ -z "${BACKUP_DIR:-}" ]; then
+      warn "kept existing $target_path (not linked to $source_path)"
+      return 0
+    fi
+    local backup_path="$BACKUP_DIR/${target_path#"$HOME"/}"
+    run mkdir -p "$(dirname "$backup_path")"
+    run mv "$target_path" "$backup_path"
+    did "moved old $target_path to $backup_path"
   fi
   run mkdir -p "$(dirname "$target_path")"
   run ln -s "$source_path" "$target_path"
@@ -84,8 +92,19 @@ seed_niri_host_files() {
   fi
 }
 
+# DMS stores two absolute paths in its JSON settings. They are committed with
+# the PC's home directory, so point them at this machine's home.
+fix_dms_home_paths() {
+  local dms_dir="$REPO_DIR/dms/.config/dms"
+  [ "$HOME" = /home/faezix ] && return 0
+  grep -q '/home/faezix/' "$dms_dir/settings.json" "$dms_dir/plugin_settings.json" || return 0
+  run sed -i "s|/home/faezix/|$HOME/|g" "$dms_dir/settings.json" "$dms_dir/plugin_settings.json"
+  did "pointed DMS settings at $HOME"
+}
+
 step_links() {
   say "Linking configs into $HOME"
+  fix_dms_home_paths
   if [ -f "$REPO_DIR/.gitmodules" ] && [ -z "$(ls -A "$REPO_DIR/configs/.config/nvim" 2>/dev/null)" ]; then
     run git -C "$REPO_DIR" submodule update --init --recursive ||
       warn "some submodules could not be fetched (nvim needs the github-personal SSH key)"

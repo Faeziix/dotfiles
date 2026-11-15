@@ -1,16 +1,16 @@
 # Setup fzf
 # ---------
-if [[ ! "$PATH" == */home/faezix/.config/fzf/bin* ]]; then
-  PATH="${PATH:+${PATH}:}/home/faezix/.config/fzf/bin"
+if [[ ! "$PATH" == *$HOME/.config/fzf/bin* ]]; then
+  PATH="${PATH:+${PATH}:}$HOME/.config/fzf/bin"
 fi
 
 # Auto-completion
 # ---------------
-source "/home/faezix/.config/fzf/shell/completion.zsh"
+source "$HOME/.config/fzf/shell/completion.zsh"
 
 # Key bindings
 # ------------
-source "/home/faezix/.config/fzf/shell/key-bindings.zsh"
+source "$HOME/.config/fzf/shell/key-bindings.zsh"
 
 
 # Configurations

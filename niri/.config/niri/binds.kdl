@@ -152,9 +152,9 @@ binds {
     spawn "sh" "-c" "col=$(niri msg focused-window | grep -oP '(?<=column )\\d+') && { [ \"$col\" -eq 1 ] && niri msg action move-column-right || niri msg action move-column-left; }"
   }
 
-  Mod+A { spawn "/home/faezix/Work/projects/stt/dictate/toggle.sh"; }
+  Mod+A { spawn-sh "$HOME/Work/projects/stt/dictate/toggle.sh"; }
 
-  Mod+Shift+C { spawn "/home/faezix/.scripts/ocr.sh"; }
+  Mod+Shift+C { spawn-sh "$HOME/.scripts/ocr.sh"; }
 
   Mod+Alt+V hotkey-overlay-title="Download Clipboard URL" {
     spawn-sh "$HOME/.scripts/download.sh --temp --notify";

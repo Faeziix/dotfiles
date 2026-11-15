@@ -1,21 +1,21 @@
 # vim: ft=zsh
 # Aliases
 
-alias C="z /home/faezix/.cache" \
-	c='z $(find /home/faezix/.config -maxdepth 1 | fzf) ' \
-	dn="z /home/faezix/Downloads" \
-	dc="z /home/faezix/Documents" \
-	l="z /home/faezix/.local" \
-	h="z /home/faezix" \
-	w="z /home/faezix/Work" \
+alias C="z $HOME/.cache" \
+	c='z $(find $HOME/.config -maxdepth 1 | fzf) ' \
+	dn="z $HOME/Downloads" \
+	dc="z $HOME/Documents" \
+	l="z $HOME/.local" \
+	h="z $HOME" \
+	w="z $HOME/Work" \
 	u='z $(~/.scripts/cd_fzf.sh)' \
 	tu='~/.scripts/udja_proj.sh' \
-	uf="z /home/faezix/Work/Udja/FrontEnd" \
-	up="z /home/faezix/Work/Udja/psightenginebackenddjango" \
-	un="z /home/faezix/Work/Udja/udja-nextjs" \
-	uts="z /home/faezix/Work/Udja/TS" \
-	p="z /home/faezix/Pictures" \
-	vfz="$EDITOR /home/faezix/.config/zsh/.zshrc" \
+	uf="z $HOME/Work/Udja/FrontEnd" \
+	up="z $HOME/Work/Udja/psightenginebackenddjango" \
+	un="z $HOME/Work/Udja/udja-nextjs" \
+	uts="z $HOME/Work/Udja/TS" \
+	p="z $HOME/Pictures" \
+	vfz="$EDITOR $HOME/.config/zsh/.zshrc" \
 
 alias shutdown='sudo shutdown now'
 alias restart='sudo reboot'
