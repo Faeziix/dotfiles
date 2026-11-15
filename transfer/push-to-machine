@@ -1,30 +1,56 @@
 #!/usr/bin/env bash
 # Copy this repo and the private paths in home-paths.txt to another machine.
 #
-#   transfer/push-to-machine faezix@laptop          copy
-#   transfer/push-to-machine faezix@laptop --check  list what would be copied
+#   transfer/push-to-machine user@host                   copy, keep newer files there
+#   transfer/push-to-machine user@host --check           list what would be copied
+#   transfer/push-to-machine user@host --replace DIR     this machine wins; every file
+#                                                        replaced there is saved in DIR
+#                                                        (a path on the other machine)
+#   ... --only PATH                                      copy just one line of home-paths.txt
 #
-# Files that are newer on the other machine are left alone (rsync --update).
 # Directories that are symlinks there (~/.config/dms, ~/.config/zsh) are kept.
+# The other machine's authorized_keys and known_hosts are never touched.
 set -euo pipefail
 
 readonly TRANSFER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly REPO_DIR="$(dirname "$TRANSFER_DIR")"
-readonly TARGET=${1:?usage: push-to-machine user@host [--check]}
-RSYNC_MODE=(--info=progress2)
-[ "${2:-}" = "--check" ] && RSYNC_MODE=(--dry-run --itemize-changes)
+readonly TARGET=${1:?usage: push-to-machine user@host [--check] [--replace DIR] [--only PATH]}
+shift
+
+CONFLICT_MODE=(--update)
+REPORT_MODE=(--info=progress2)
+ONLY_PATH=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    --check) REPORT_MODE=(--dry-run --itemize-changes) ;;
+    --replace) CONFLICT_MODE=(--backup "--backup-dir=${2:?--replace needs a directory}"); shift ;;
+    --only) ONLY_PATH=${2:?--only needs a path}; shift ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
 
 existing_paths() {
   local path
   grep -vE '^\s*(#|$)' "$TRANSFER_DIR/home-paths.txt" | while read -r path; do
+    [ -n "$ONLY_PATH" ] && [ "$path" != "$ONLY_PATH" ] && continue
     [ -e "$HOME/$path" ] && echo "$path"
   done
 }
 
-echo "==> dotfiles repo -> $TARGET:.dotfiles"
-rsync -a --update "${RSYNC_MODE[@]}" "$REPO_DIR/" "$TARGET:.dotfiles/"
+if [ -z "$ONLY_PATH" ]; then
+  echo "==> dotfiles repo -> $TARGET:.dotfiles"
+  # Per-machine files (monitor layout, local tool state) stay behind.
+  rsync -a "${CONFLICT_MODE[@]}" "${REPORT_MODE[@]}" \
+    --exclude='/niri/.config/niri/outputs.kdl' \
+    --exclude='/niri/.config/niri/dms/outputs.kdl' \
+    --exclude='/niri/.config/niri/.claude/' \
+    --exclude='/dms/.config/dms/monitors.json' \
+    "$REPO_DIR/" "$TARGET:.dotfiles/"
+fi
 
 echo "==> private paths -> $TARGET:~"
-rsync -a --update --recursive --relative --keep-dirlinks "${RSYNC_MODE[@]}" \
+rsync -a --recursive --relative --keep-dirlinks "${CONFLICT_MODE[@]}" "${REPORT_MODE[@]}" \
+  --exclude='.ssh/authorized_keys' --exclude='.ssh/known_hosts*' \
   --exclude-from="$TRANSFER_DIR/excludes.txt" \
   --files-from=<(existing_paths) "$HOME/" "$TARGET:"
