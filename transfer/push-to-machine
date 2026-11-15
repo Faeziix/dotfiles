@@ -9,6 +9,8 @@
 #   ... --only PATH                                      copy just one line of home-paths.txt
 #   ... --skip PATH                                      leave one line of home-paths.txt out
 #
+# Symlinks that point at an absolute path (for example into this machine's
+# home) are not copied, since they would dangle there.
 # Directories that are symlinks there (~/.config/dms, ~/.config/zsh) are kept.
 # The other machine's own SSH identity is never touched: authorized_keys,
 # known_hosts, config and the default id_* keys stay as they are.
@@ -55,7 +57,7 @@ if [ -z "$ONLY_PATH" ]; then
 fi
 
 echo "==> private paths -> $TARGET:~"
-rsync -a --recursive --relative --keep-dirlinks "${CONFLICT_MODE[@]}" "${REPORT_MODE[@]}" \
+rsync -a --recursive --relative --keep-dirlinks --safe-links "${CONFLICT_MODE[@]}" "${REPORT_MODE[@]}" \
   --exclude='.ssh/authorized_keys' --exclude='.ssh/known_hosts*' \
   --exclude='.ssh/config' --exclude='.ssh/id_*' \
   --exclude-from="$TRANSFER_DIR/excludes.txt" \
