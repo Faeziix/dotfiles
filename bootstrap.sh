@@ -155,7 +155,10 @@ check_pacman_repos() {
 install_packages() {
   local wanted missing from_repos from_aur
   wanted=$(sort -u)
-  missing=$(echo "$wanted" | grep -vxFf <(pacman -Qq) || true)
+  # pacman -T also counts a package as present when another one provides it
+  # (hyprpicker-git for hyprpicker), which avoids install conflicts.
+  # shellcheck disable=SC2086
+  missing=$(pacman -T $wanted | sort -u || true)
   if [ -z "$missing" ]; then
     note "nothing to install"
     return 0
