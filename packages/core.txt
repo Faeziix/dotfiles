@@ -88,3 +88,4 @@ zsh-autosuggestions
 zsh-syntax-highlighting
 zsh-vi-mode
 zsh-you-should-use
+python-evdev
