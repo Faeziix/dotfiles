@@ -1,0 +1,70 @@
+{
+  "dankKDEConnect": {
+    "enabled": true,
+    "selectedDeviceId": "85f67eaa1c734a1ba0ac4928994bc2ac"
+  },
+  "dankPomodoroTimer": {
+    "enabled": false,
+    "autoSetDND": true
+  },
+  "wallpaperBing": {
+    "enabled": true,
+    "enableDailyRefresh": true,
+    "dailyRefreshTime": "11:00",
+    "GnomeExtensionBingWallpaperCompatibility": true,
+    "deleteOld": false
+  },
+  "amdGpuMonitor": {
+    "enabled": false
+  },
+  "wallpaperDiscovery": {
+    "enabled": true
+  },
+  "wallpaperShufflerPlugin": {
+    "enabled": true
+  },
+  "linuxWallpaperEngine": {
+    "enabled": true,
+    "playlistIntervalMinutes": 2
+  },
+  "wallpaperBingWidget": {
+    "enabled": true
+  },
+  "wallpaperCarousel": {
+    "enabled": true,
+    "wallpaperDirectory": "/home/faezix/Pictures/BingWallpaper/",
+    "holdExpandRatio": 35,
+    "itemHeight": 420,
+    "overlayOpacity": 80
+  },
+  "emojiLauncher": {
+    "enabled": true,
+    "defaultSkinTone": "🏽",
+    "recentEmojis": "󰸉"
+  },
+  "claudeCodeUsage": {
+    "enabled": false
+  },
+  "stickyNotes": {
+    "enabled": false
+  },
+  "quickCapture": {
+    "enabled": false,
+    "recordingScreenTarget": "screen",
+    "toolbarPosition": "bottom",
+    "recordingBackend": "gpu-screen-recorder"
+  },
+  "calculator": {
+    "enabled": true,
+    "trigger": "="
+  },
+  "emojiPicker": {
+    "enabled": true,
+    "defaultCategory": "auto",
+    "defaultAction": "copy",
+    "defaultSkinTone": "3"
+  },
+  "greggHints": {
+    "enabled": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+    "id": "greggHints",
+    "name": "Gregg Hints",
+    "description": "Shows the Gregg brief for a word you just typed out in full, in a small click-through overlay on the focused screen.",
+    "version": "1.0.0",
+    "author": "faezix",
+    "type": "daemon",
+    "capabilities": ["overlay", "typing"],
+    "component": "./GreggHints.qml",
+    "icon": "keyboard",
+    "requires": ["espanso"],
+    "permissions": []
+}

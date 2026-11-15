@@ -1,0 +1,41 @@
+{
+  "lockfileVersion": 1,
+  "plugins": {
+    "calculator": {
+      "repo": "https://github.com/rochacbruno/DankCalculator",
+      "commit": "a27b80ad8c3dd42da11af83461674fb362817515"
+    },
+    "dankKDEConnect": {
+      "repo": "https://github.com/AvengeMedia/dms-plugins",
+      "path": "DankKDEConnect",
+      "commit": "a55bb40da2f70640600a520ea05eac9c3540f1af"
+    },
+    "dankPomodoroTimer": {
+      "repo": "https://github.com/AvengeMedia/dms-plugins",
+      "path": "DankPomodoroTimer",
+      "commit": "a55bb40da2f70640600a520ea05eac9c3540f1af"
+    },
+    "emojiLauncher": {
+      "repo": "https://github.com/devnullvoid/dms-emoji-launcher",
+      "commit": "fc385900e6df292f0a7e5bdda4e3e37169897d7c"
+    },
+    "emojiPicker": {
+      "repo": "https://github.com/hthienloc/dms-plugins",
+      "path": "emojiPicker",
+      "commit": "d8a0878f0858a1e779c32165655066cbe9ee772d"
+    },
+    "quickCapture": {
+      "repo": "https://github.com/hthienloc/dms-plugins",
+      "path": "quickCapture",
+      "commit": "d8a0878f0858a1e779c32165655066cbe9ee772d"
+    },
+    "wallpaperBing": {
+      "repo": "https://github.com/max72bra/DankPluginBingWallpaper",
+      "commit": "a0b962af5029dfeee1c7b2ffbdbef822c6f46bc0"
+    },
+    "wallpaperBingWidget": {
+      "repo": "https://github.com/max72bra/DankPluginBingWallpaperWidget",
+      "commit": "855d266ab8c4a74a3f80ddee9298c63b17d280ad"
+    }
+  }
+}

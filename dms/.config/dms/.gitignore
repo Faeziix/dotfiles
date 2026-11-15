@@ -1,0 +1,5 @@
+# Third-party plugins are restored from plugins.lock.json by `dms plugins`
+/plugins/*
+!/plugins/greggHints/
+/monitors.json
+*.bak*
