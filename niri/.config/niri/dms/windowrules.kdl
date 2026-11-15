@@ -1,0 +1,164 @@
+// DMS Window Rules - Managed by Dux Shell
+// Do not edit manually - changes may be overwritten
+
+// @id=dms_rule_0 @name=
+window-rule {
+    match app-id="^spotify$"
+    open-on-workspace "music"
+}
+
+// @id=dms_rule_1 @name=
+window-rule {
+    match app-id="^vesktop$"
+    open-on-workspace "r"
+}
+
+// @id=dms_rule_2 @name=
+window-rule {
+    match app-id="^zapzap$"
+    open-on-workspace "r"
+}
+
+// @id=dms_rule_3 @name=
+window-rule {
+    match app-id="^Telegram$"
+    open-on-workspace "s"
+}
+
+// @id=dms_rule_6 @name=
+window-rule {
+    match app-id="zen-browser$" title="^Picture-in-Picture$"
+    open-floating true
+}
+
+// @id=dms_rule_7 @name=
+window-rule {
+    match app-id="^wasistlos$"
+}
+
+// @id=dms_rule_9 @name=
+window-rule {
+    match app-id="zen-browser" title="^Library$"
+    open-floating true
+}
+
+// @id=dms_rule_11 @name=
+window-rule {
+    match app-id="^org.kde.ark$"
+    open-floating true
+}
+
+// @id=dms_rule_13 @name=
+window-rule {
+    match app-id="^xdg-desktop-portal-gtk$" title="^File Operation Progress$"
+    open-floating true
+}
+
+// @id=dms_rule_14 @name=
+window-rule {
+    match app-id="^org\\.wezfurlong\\.wezterm$"
+}
+
+// @id=dms_rule_15 @name=
+window-rule {
+    match app-id="^org\\.gnome\\."
+    geometry-corner-radius 12
+    clip-to-geometry true
+    draw-border-with-background false
+}
+
+// @id=dms_rule_16 @name=
+window-rule {
+    match app-id="^nm-connection-editor$"
+    default-column-width { proportion 0.5; }
+}
+
+// @id=dms_rule_17 @name=
+window-rule {
+    match app-id="^xdg-desktop-portal$"
+    open-floating true
+}
+
+// @id=dms_rule_18 @name=
+window-rule {
+    match app-id="^steam$" title="^notificationtoasts_\\d+_desktop$"
+    open-focused false
+}
+
+// @id=dms_rule_19 @name=
+window-rule {
+    match app-id="kitty"
+    draw-border-with-background false
+}
+
+// @id=dms_rule_20 @name=
+window-rule {
+    match app-id="zoom" title="^Picture-in-Picture$"
+    open-floating true
+}
+
+// @id=dms_rule_21 @name=
+window-rule {
+    match app-id="org.quickshell$"
+    open-floating true
+}
+
+// @id=dms_rule_22 @name=Pulsemixer
+window-rule {
+    match app-id="^kitty-pulsemixer$"
+    open-floating true
+    default-column-width { fixed 800; }
+    default-window-height { fixed 600; }
+}
+
+// @id=wr_1772012898466083331 @name=kitty
+window-rule {
+    match app-id="^kitty-bc-calculator$"
+    open-floating true
+    open-focused true
+    default-column-width { fixed 800; }
+    default-window-height { fixed 600; }
+    geometry-corner-radius 0
+}
+
+// @id=wr_1772014696520104562 @name=blueman-manager
+window-rule {
+    match app-id="^blueman-manager$"
+    open-floating true
+}
+
+// @id=wr_1772095953800515994 @name=brightness-control
+window-rule {
+    match app-id="^kitty-brightness-control$"
+    open-floating true
+    default-column-width { fixed 800; }
+    default-window-height { fixed 600; }
+}
+
+// @id=wr_1776415918926211234 @name=dev.noctalia.noctalia-qs
+window-rule {
+    match app-id="^dev.noctalia.noctalia-qs$"
+    open-floating true
+    default-column-width { fixed 1200; }
+    default-window-height { fixed 1000; }
+}
+
+// @id=wr_1784013756070562675 @name=com.danklinux.dms
+window-rule {
+    match app-id="^com.danklinux.dms$" is-floating=false is-focused=false
+    open-floating true
+    default-column-width { fixed 1200; }
+    default-window-height { fixed 800; }
+}
+
+// @id=dms-floating-windows @name=DMS Floating Windows
+window-rule {
+    match app-id="^(dev\\.duxlabs\\.shell|com\\.danklinux\\.dms)$"
+    open-floating true
+}
+
+// @id=dms-window-opaque @name=DMS Window Opaque
+window-rule {
+    match app-id="^(dev\\.duxlabs\\.shell|com\\.danklinux\\.dms)$"
+    opacity 1.00
+}

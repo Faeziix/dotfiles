@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+# Switch keyboard layout when Alt+Shift is pressed and released on its own.
+# xkb's grp:alt_shift_toggle fires on press, which breaks Alt+Shift+<key> binds.
+# Reads the keyd virtual keyboard (keyd grabs the physical ones).
+import subprocess
+import time
+
+import evdev
+from evdev import ecodes as e
+
+DEVICE_NAME = "keyd virtual keyboard"
+ALTS = {e.KEY_LEFTALT, e.KEY_RIGHTALT}
+SHIFTS = {e.KEY_LEFTSHIFT, e.KEY_RIGHTSHIFT}
+
+
+def find_device():
+    for path in evdev.list_devices():
+        dev = evdev.InputDevice(path)
+        if dev.name == DEVICE_NAME:
+            return dev
+        dev.close()
+    return None
+
+
+def watch(dev):
+    down = set()
+    armed = False  # Alt and Shift were both held with nothing else
+    for ev in dev.read_loop():
+        if ev.type != e.EV_KEY or ev.value == 2:
+            continue
+        if ev.value == 1:
+            down.add(ev.code)
+            others = down - ALTS - SHIFTS
+            if others:
+                armed = False
+            elif down & ALTS and down & SHIFTS:
+                armed = True
+        else:
+            down.discard(ev.code)
+            if armed and ev.code in ALTS | SHIFTS:
+                armed = False
+                subprocess.run(["niri", "msg", "action", "switch-layout", "next"])
+
+
+while True:
+    dev = find_device()
+    if dev is None:
+        time.sleep(2)
+        continue
+    try:
+        watch(dev)
+    except OSError:
+        time.sleep(1)  # device went away (keyd restart); look for it again

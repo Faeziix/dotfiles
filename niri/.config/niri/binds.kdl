@@ -1,0 +1,166 @@
+binds {
+  Mod+Shift+Slash { show-hotkey-overlay; }
+  Mod+Return hotkey-overlay-title="Open a Terminal: kitty" { spawn "kitty" "sh" "-c" "tmux-leap goto ~"; }
+  Mod+W hotkey-overlay-title="Open a Browser: Zen Browser" { spawn "zen-browser"; }
+  Mod+D hotkey-overlay-title="Application Launcher" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
+  Mod+E hotkey-overlay-title="Run an Application: Dolphine File Manager" { spawn "dolphin"; }
+  Mod+Alt+L hotkey-overlay-title="Lock Screen" { spawn "dms" "ipc" "call" "lock" "lock"; }
+  Mod+F1 hotkey-overlay-title="Launch Pulse Mixer" { spawn-sh "kitty --class kitty-pulsemixer -e pulsemixer"; }
+  Mod+F2 hotkey-overlay-title="Launch Guvcview" { spawn "guvcview"; }
+  Mod+F3 hotkey-overlay-title="Launch Brightness Control" { spawn-sh "kitty --class kitty-brightness-control -e brightness-control"; }
+  Mod+F4 hotkey-overlay-title="Launch OCR" {
+    spawn-sh "tmp=$(mktemp /tmp/ocrshot.XXXXXX.png); niri msg action screenshot -p false --path \"$tmp\"; while [ ! -s \"$tmp\" ]; do sleep 0.05; done; magick \"$tmp\" -resize 300% -type Grayscale -contrast-stretch 0% -sharpen 0x1.0 \"$tmp\"; tesseract \"$tmp\" stdout -l eng --oem 1 --psm 3 --dpi 300 2>/dev/null | wl-copy; rm -- \"$tmp\""
+  }
+  Mod+Shift+B hotkey-overlay-title="Launch Blueman Manager" { spawn "blueman-manager"; }
+  Mod+N hotkey-overlay-title="Launch Neovim" { spawn-sh "kitty -e nvim -c VimwikiIndex -c 'cd ~/vimwiki/'"; }
+  Mod+Apostrophe hotkey-overlay-title="Launch Bc Calculator" { spawn-sh "kitty --class kitty-bc-calculator -e bc -lq ~/.config/bc/calc.b"; }
+  Mod+Shift+P hotkey-overlay-title="Pick Color (HEX)" { spawn-sh "hyprpicker -a"; }
+  Mod+Y hotkey-overlay-title="Browse Wallpapers" { spawn "dms" "ipc" "call" "dankdash" "wallpaper"; }
+  Mod+Shift+N hotkey-overlay-title="Notepad" { spawn "dms" "ipc" "call" "notepad" "toggle"; }
+  Mod+Alt+E hotkey-overlay-title="Emoji Picker" { spawn "dms" "ipc" "call" "emojiPicker" "toggle"; }
+
+  Mod+P hotkey-overlay-title="Pause Music" { spawn "dms" "ipc" "call" "mpris" "playPause"; }
+  Mod+BracketLeft hotkey-overlay-title="Previous Music" { spawn "dms" "ipc" "call" "mpris" "previous"; }
+  Mod+BracketRight hotkey-overlay-title="Next Music" { spawn "dms" "ipc" "call" "mpris" "next"; }
+
+  XF86AudioPause allow-when-locked=true { spawn "dms" "ipc" "call" "mpris" "playPause"; }
+  XF86AudioPlay allow-when-locked=true { spawn "dms" "ipc" "call" "mpris" "playPause"; }
+  XF86AudioPrev allow-when-locked=true { spawn "dms" "ipc" "call" "mpris" "previous"; }
+  XF86AudioNext allow-when-locked=true { spawn "dms" "ipc" "call" "mpris" "next"; }
+  Ctrl+XF86AudioRaiseVolume allow-when-locked=true { spawn "dms" "ipc" "call" "mpris" "increment" "5"; }
+  Ctrl+XF86AudioLowerVolume allow-when-locked=true { spawn "dms" "ipc" "call" "mpris" "decrement" "5"; }
+
+
+  XF86AudioRaiseVolume allow-when-locked=true { spawn "dms" "ipc" "call" "audio" "increment" "5"; }
+  XF86AudioLowerVolume allow-when-locked=true { spawn "dms" "ipc" "call" "audio" "decrement" "5"; }
+  XF86AudioMute        allow-when-locked=true { spawn "dms" "ipc" "call" "audio" "mute"; }
+  XF86AudioMicMute     allow-when-locked=true { spawn "dms" "ipc" "call" "audio" "micmute"; }
+
+  XF86MonBrightnessUp allow-when-locked=true { spawn "dms" "ipc" "call" "brightness" "increment" "5" ""; }
+  XF86MonBrightnessDown allow-when-locked=true { spawn "dms" "ipc" "call" "brightness" "decrement" "5" ""; }
+
+  Mod+O repeat=false { toggle-overview; }
+
+  Mod+Q repeat=false { close-window; }
+
+  Mod+H     { focus-column-left; }
+  Mod+L     { focus-column-right; }
+  Mod+U     { focus-window-down; }
+  Mod+I     { focus-window-up; }
+
+  Mod+Ctrl+Left  { move-column-left; }
+  Mod+Ctrl+Down  { move-window-down; }
+  Mod+Ctrl+Up    { move-window-up; }
+  Mod+Ctrl+Right { move-column-right; }
+  Mod+Ctrl+H     { move-column-left; }
+  Mod+Ctrl+J     { move-window-down; }
+  Mod+Ctrl+K     { move-window-up; }
+  Mod+Ctrl+L     { move-column-right; }
+
+  Mod+Home { focus-column-first; }
+  Mod+End  { focus-column-last; }
+  Mod+Ctrl+Home { move-column-to-first; }
+  Mod+Ctrl+End  { move-column-to-last; }
+
+  Mod+G  { focus-monitor-next; }
+  Mod+Alt+P { power-off-monitors; }
+
+
+  Mod+Shift+H     { move-column-to-monitor-left; }
+  Mod+Shift+Semicolon     { move-column-to-monitor-right; }
+
+  Mod+J              { focus-workspace-down; }
+  Mod+K              { focus-workspace-up; }
+  Mod+Alt+J         { move-window-to-workspace-down; }
+  Mod+Alt+K         { move-window-to-workspace-up; }
+
+  Mod+Shift+Page_Down { move-workspace-down; }
+  Mod+Shift+Page_Up   { move-workspace-up; }
+  Mod+Shift+U         { move-workspace-down; }
+  Mod+Shift+I         { move-workspace-up; }
+
+  Mod+WheelScrollDown      cooldown-ms=150 { focus-workspace-down; }
+  Mod+WheelScrollUp        cooldown-ms=150 { focus-workspace-up; }
+  Mod+Ctrl+WheelScrollDown cooldown-ms=150 { move-column-to-workspace-down; }
+  Mod+Ctrl+WheelScrollUp   cooldown-ms=150 { move-column-to-workspace-up; }
+
+  Mod+WheelScrollRight      { focus-column-right; }
+  Mod+WheelScrollLeft       { focus-column-left; }
+  Mod+Ctrl+WheelScrollRight { move-column-right; }
+  Mod+Ctrl+WheelScrollLeft  { move-column-left; }
+
+  Mod+Shift+WheelScrollDown      { focus-column-right; }
+  Mod+Shift+WheelScrollUp        { focus-column-left; }
+  Mod+Ctrl+Shift+WheelScrollDown { move-column-right; }
+  Mod+Ctrl+Shift+WheelScrollUp   { move-column-left; }
+
+  Mod+Tab { focus-workspace-previous; }
+
+  Mod+Alt+BracketLeft  { consume-or-expel-window-left; }
+  Mod+Alt+BracketRight { consume-or-expel-window-right; }
+
+  Mod+Comma hotkey-overlay-title="Settings" { spawn "dms" "ipc" "call" "settings" "focusOrToggle"; }
+  Mod+Shift+Comma { consume-window-into-column; }
+  Mod+Period { expel-window-from-column; }
+
+  Mod+C { switch-preset-column-width; }
+  Mod+Ctrl+R { reset-window-height; }
+  Mod+F { maximize-column; }
+  Mod+Shift+F { fullscreen-window; }
+
+  Mod+Ctrl+F { expand-column-to-available-width; }
+
+  Mod+Alt+C { center-visible-columns; }
+
+  Mod+Minus { set-column-width "-10%"; }
+  Mod+Equal { set-column-width "+10%"; }
+
+  Mod+Shift+Minus { set-window-height "-10%"; }
+  Mod+Shift+Equal { set-window-height "+10%"; }
+
+  Mod+V hotkey-overlay-title="Clipboard Manager" { spawn "dms" "ipc" "call" "clipboard" "toggle"; }
+
+  Print hotkey-overlay-title="Screenshot: Select Area" { spawn-sh "~/.config/niri/scripts/screenshot.sh area"; }
+  Ctrl+Print hotkey-overlay-title="Screenshot: Current Monitor" { spawn-sh "~/.config/niri/scripts/screenshot.sh monitor"; }
+  Alt+Print hotkey-overlay-title="Screenshot: Current Window" { spawn-sh "~/.config/niri/scripts/screenshot.sh window"; }
+
+  Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+
+  Mod+Shift+E { quit; }
+  Ctrl+Alt+Delete hotkey-overlay-title="Task Manager" { spawn "dms" "ipc" "call" "processlist" "focusOrToggle"; }
+
+  Mod+M { spawn-sh "~/.config/niri/scripts/niri-workspace-launcher m"; }
+  Mod+Alt+M { move-window-to-workspace "m"; }
+
+  Mod+R { spawn-sh "~/.config/niri/scripts/niri-workspace-launcher r"; }
+  Mod+Alt+R { move-window-to-workspace "r"; }
+
+  Mod+S { spawn-sh "~/.config/niri/scripts/niri-workspace-launcher s"; }
+  Mod+Alt+S { move-window-to-workspace "s"; }
+
+  Mod+B { spawn-sh "~/.config/niri/scripts/niri-workspace-launcher b"; }
+  Mod+Alt+B { move-window-to-workspace "b"; }
+
+  Mod+T { spawn-sh "~/.config/niri/scripts/niri-workspace-launcher t"; }
+  Mod+Alt+T { move-window-to-workspace "t"; }
+
+  Mod+Backspace { spawn-sh "wlogout --layout ~/.config/wlogout/layout_1"; }
+
+  Mod+X { toggle-window-floating; }
+
+  Mod+Space hotkey-overlay-title="Swap Column" {
+    spawn "sh" "-c" "col=$(niri msg focused-window | grep -oP '(?<=column )\\d+') && { [ \"$col\" -eq 1 ] && niri msg action move-column-right || niri msg action move-column-left; }"
+  }
+
+  Mod+A { spawn "/home/faezix/Work/projects/stt/dictate/toggle.sh"; }
+
+  Mod+Shift+C { spawn "/home/faezix/.scripts/ocr.sh"; }
+
+  Mod+Alt+V hotkey-overlay-title="Download Clipboard URL" {
+    spawn-sh "$HOME/.scripts/download.sh --temp --notify";
+  }
+
+  Mod+Alt+U hotkey-overlay-title="Focus Urgent Window" {
+    spawn-sh "niri msg -j windows | jq -r '[.[] | select(.is_urgent)][0].id // empty' | xargs -r -I{} niri msg action focus-window --id {}";
+  }
+}

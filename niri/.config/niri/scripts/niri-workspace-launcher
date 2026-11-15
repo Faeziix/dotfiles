@@ -1,0 +1,72 @@
+#!/bin/bash
+
+# Each workspace maps to one or more commands separated by ';'.
+# Each command is a full shell command line, so it may carry its own
+# arguments (spaces) and use ~ / env vars, e.g. "kitty --directory ~/dir".
+declare -A WORKSPACE_APPS=(
+    ["t"]="kitty"
+    ["b"]="zen"
+    ["m"]="spotify"
+    ["r"]="zapzap; vesktop"
+    ["s"]="kitty tmux-leap goto ~/Documents/books"
+)
+
+get_workspace_id() {
+    local workspace_name="$1"
+    niri msg -j workspaces | jq -r --arg name "$workspace_name" '.[] | select(.name == $name) | .id'
+}
+
+get_window_count() {
+    local workspace_id="$1"
+    niri msg -j windows | jq --arg ws_id "$workspace_id" '[.[] | select(.workspace_id == ($ws_id | tonumber))] | length'
+}
+
+launch_apps() {
+    local commands="$1"
+    local cmd
+    local IFS=';'
+    for cmd in $commands; do
+        cmd="${cmd#"${cmd%%[![:space:]]*}"}"
+        cmd="${cmd%"${cmd##*[![:space:]]}"}"
+        [[ -z "$cmd" ]] && continue
+        niri msg action spawn -- sh -c "$cmd" &
+    done
+}
+
+main() {
+    local workspace_name="$1"
+
+    if [[ -z "$workspace_name" ]]; then
+        echo "Usage: $(basename "$0") <workspace_name>"
+        echo "Available workspaces: ${!WORKSPACE_APPS[*]}"
+        exit 1
+    fi
+
+    if [[ -z "${WORKSPACE_APPS[$workspace_name]}" ]]; then
+        echo "Unknown workspace: $workspace_name"
+        echo "Available workspaces: ${!WORKSPACE_APPS[*]}"
+        exit 1
+    fi
+
+    niri msg action focus-workspace "$workspace_name"
+
+    local workspace_id
+    workspace_id=$(get_workspace_id "$workspace_name")
+
+    if [[ -z "$workspace_id" ]]; then
+        echo "Workspace '$workspace_name' not found"
+        exit 1
+    fi
+
+    local window_count
+    window_count=$(get_window_count "$workspace_id")
+
+    if [[ "$window_count" -eq 0 ]]; then
+        echo "Workspace '$workspace_name' is empty, launching apps..."
+        launch_apps "${WORKSPACE_APPS[$workspace_name]}"
+    else
+        echo "Workspace '$workspace_name' has $window_count window(s)"
+    fi
+}
+
+main "$@"

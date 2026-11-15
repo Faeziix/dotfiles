@@ -1,0 +1,48 @@
+window-rule {
+    match app-id="^kitty$"
+    background-effect {
+      blur true
+  }
+}
+
+// Stop Brave stealing focus while the Claude browser extension drives it.
+// Disabling honor-xdg-activation-with-invalid-serial isn't enough: niri also
+// accepts a serial from the last pointer enter, which focus-follows-mouse
+// hands out whenever the cursor crosses Brave. Mark it urgent instead.
+window-rule {
+    match app-id="^brave-"
+    on-xdg-activate "set-urgent"
+}
+
+// Floating popup. NOTE: niri hides floating windows under a focused fullscreen
+// window, so this popup is invisible while zathura is fullscreen — exit
+// fullscreen to see it. (Only tiled windows scroll into view over fullscreen.)
+window-rule {
+    match app-id="^kitty-dictionary$"
+    open-floating true
+    open-focused true
+    default-column-width { fixed 800; }
+    default-window-height { fixed 600; }
+    background-effect {
+      blur true
+      xray false
+  }
+}
+
+window-rule {
+    match app-id="^kitty-pulsemixer$"
+    background-effect {
+      blur true
+      xray false
+  }
+}
+
+// Blur behind the whisper dictation preview overlay (dictate/preview.py).
+layer-rule {
+    match namespace="^whisper-dictate$"
+    geometry-corner-radius 14
+    background-effect {
+      blur true
+      xray false
+  }
+}

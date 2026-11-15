@@ -1,0 +1,17 @@
+layout {
+  center-focused-column "on-overflow"
+
+  preset-column-widths {
+    proportion 0.5
+    proportion 0.66667
+  }
+
+  default-column-width { proportion 1.0; }
+}
+
+blur {
+    // off
+    passes 2
+    offset 2
+    noise 0.02
+}

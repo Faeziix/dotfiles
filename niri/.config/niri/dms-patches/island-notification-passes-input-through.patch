@@ -1,0 +1,11 @@
+--- a/Modules/DankIsland/DankIslandHostWindow.qml
++++ b/Modules/DankIsland/DankIslandHostWindow.qml
+@@ -326,7 +326,7 @@
+         id: dismissWindow
+ 
+         screen: root.screen
+-        visible: controller.expanded && !PopoutManager.screenshotActive
++        visible: controller.expanded && !controller.notificationActive && !PopoutManager.screenshotActive
+         color: "transparent"
+         exclusiveZone: -1
+ 

@@ -1,0 +1,15 @@
+workspace "b" {
+  open-on-output "PNP(BNQ) BenQ GW2480 ET57P00673SL0"
+}
+workspace "t" {
+  open-on-output "HKC OVERSEAS LIMITED G2511E 0000000000001"
+}
+workspace "r" {
+  open-on-output "HKC OVERSEAS LIMITED G2511E 0000000000001"
+}
+workspace "s" {
+  open-on-output "HKC OVERSEAS LIMITED G2511E 0000000000001"
+}
+workspace "m" {
+  open-on-output "HKC OVERSEAS LIMITED G2511E 0000000000001"
+}

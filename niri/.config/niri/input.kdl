@@ -1,0 +1,27 @@
+input {
+  keyboard {
+    xkb {
+      layout "us,ir"
+    }
+    repeat-delay  250
+    repeat-rate  70
+    numlock
+  }
+
+  touchpad {
+    tap
+    natural-scroll
+  }
+
+  mouse {
+    accel-profile "flat"
+    accel-speed -0.5
+  }
+
+  // warp-mouse-to-focus
+  focus-follows-mouse max-scroll-amount="0%"
+  // warp-mouse-to-focus
+  workspace-auto-back-and-forth
+}
+
+

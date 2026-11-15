@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly PATCH_DIR="$HOME/.config/niri/dms-patches"
+readonly PATCHED_SHELLS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dms-patched-shell"
+
+patch_set_id() {
+  local dms_version patches_checksum
+  dms_version=$(dms version | awk '{print $2}')
+  patches_checksum=$(cat "$PATCH_DIR"/*.patch | sha256sum | cut -c1-12)
+  echo "${dms_version}-${patches_checksum}"
+}
+
+wait_for_embedded_shell_dir() {
+  local attempt shell_dir
+  for attempt in $(seq 1 100); do
+    shell_dir=$(pgrep -a -x qs | sed -n 's/.* -p \(.*danklinux-shell[^ ]*\).*/\1/p' | head -1)
+    if [ -n "$shell_dir" ] && [ -f "$shell_dir/shell.qml" ]; then
+      echo "$shell_dir"
+      return 0
+    fi
+    sleep 0.2
+  done
+  return 1
+}
+
+build_patched_shell() {
+  local embedded_shell_dir=$1 target_dir=$2 staging_dir patch_file
+  staging_dir=$(mktemp -d "$PATCHED_SHELLS_DIR/.staging-XXXXXX")
+  cp -a "$embedded_shell_dir/." "$staging_dir"
+  chmod -R u+w "$staging_dir"
+  for patch_file in "$PATCH_DIR"/*.patch; do
+    if ! patch --quiet --forward -p1 -d "$staging_dir" < "$patch_file"; then
+      rm -rf "$staging_dir"
+      notify-send -u critical "DMS patch failed" "$(basename "$patch_file") no longer applies. Running unpatched DMS."
+      return 1
+    fi
+  done
+  mv "$staging_dir" "$target_dir"
+}
+
+remove_outdated_patched_shells() {
+  local current_dir=$1 shell_dir
+  for shell_dir in "$PATCHED_SHELLS_DIR"/*/; do
+    [ "${shell_dir%/}" = "$current_dir" ] || rm -rf "$shell_dir"
+  done
+}
+
+main() {
+  local patched_shell_dir embedded_shell_dir
+  mkdir -p "$PATCHED_SHELLS_DIR"
+  patched_shell_dir="$PATCHED_SHELLS_DIR/$(patch_set_id)"
+
+  if [ -f "$patched_shell_dir/shell.qml" ]; then
+    DMS_SHELL_DIR="$patched_shell_dir" exec dms run --daemon
+  fi
+
+  dms run --daemon
+  embedded_shell_dir=$(wait_for_embedded_shell_dir) || exit 0
+  build_patched_shell "$embedded_shell_dir" "$patched_shell_dir" || exit 0
+  remove_outdated_patched_shells "$patched_shell_dir"
+
+  dms kill
+  DMS_SHELL_DIR="$patched_shell_dir" exec dms run --daemon
+}
+
+main "$@"
