@@ -1,0 +1,13 @@
+# Installed on the PC but skipped by bootstrap on other machines
+# (desktop GPU stack, PC hardware tools, PC-hosted services).
+amdgpuinfo-git
+python-pyamdgpuinfo
+lib32-vulkan-radeon
+vulkan-radeon
+radeontop
+ollama-rocm
+rocm-hip-runtime
+rocm-opencl-runtime
+rocm-smi-lib
+openrgb
+docker-desktop
