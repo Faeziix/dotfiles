@@ -10,7 +10,8 @@
 #   ... --skip PATH                                      leave one line of home-paths.txt out
 #
 # Directories that are symlinks there (~/.config/dms, ~/.config/zsh) are kept.
-# The other machine's authorized_keys and known_hosts are never touched.
+# The other machine's own SSH identity is never touched: authorized_keys,
+# known_hosts, config and the default id_* keys stay as they are.
 set -euo pipefail
 
 readonly TRANSFER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -56,5 +57,6 @@ fi
 echo "==> private paths -> $TARGET:~"
 rsync -a --recursive --relative --keep-dirlinks "${CONFLICT_MODE[@]}" "${REPORT_MODE[@]}" \
   --exclude='.ssh/authorized_keys' --exclude='.ssh/known_hosts*' \
+  --exclude='.ssh/config' --exclude='.ssh/id_*' \
   --exclude-from="$TRANSFER_DIR/excludes.txt" \
   --files-from=<(existing_paths) "$HOME/" "$TARGET:"
