@@ -41,7 +41,10 @@ link_path() {
     fi
     local backup_path="$BACKUP_DIR/${target_path#"$HOME"/}"
     run mkdir -p "$(dirname "$backup_path")"
-    run mv "$target_path" "$backup_path"
+    if ! run mv "$target_path" "$backup_path"; then
+      warn "kept existing $target_path (could not move it, check its owner)"
+      return 0
+    fi
     did "moved old $target_path to $backup_path"
   fi
   run mkdir -p "$(dirname "$target_path")"
