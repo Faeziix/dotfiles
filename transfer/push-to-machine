@@ -7,6 +7,7 @@
 #                                                        replaced there is saved in DIR
 #                                                        (a path on the other machine)
 #   ... --only PATH                                      copy just one line of home-paths.txt
+#   ... --skip PATH                                      leave one line of home-paths.txt out
 #
 # Directories that are symlinks there (~/.config/dms, ~/.config/zsh) are kept.
 # The other machine's authorized_keys and known_hosts are never touched.
@@ -14,17 +15,19 @@ set -euo pipefail
 
 readonly TRANSFER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly REPO_DIR="$(dirname "$TRANSFER_DIR")"
-readonly TARGET=${1:?usage: push-to-machine user@host [--check] [--replace DIR] [--only PATH]}
+readonly TARGET=${1:?usage: push-to-machine user@host [--check] [--replace DIR] [--only PATH] [--skip PATH]}
 shift
 
 CONFLICT_MODE=(--update)
 REPORT_MODE=(--info=progress2)
 ONLY_PATH=""
+SKIP_PATH=""
 while [ $# -gt 0 ]; do
   case $1 in
     --check) REPORT_MODE=(--dry-run --itemize-changes) ;;
     --replace) CONFLICT_MODE=(--backup "--backup-dir=${2:?--replace needs a directory}"); shift ;;
     --only) ONLY_PATH=${2:?--only needs a path}; shift ;;
+    --skip) SKIP_PATH=${2:?--skip needs a path}; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -34,6 +37,7 @@ existing_paths() {
   local path
   grep -vE '^\s*(#|$)' "$TRANSFER_DIR/home-paths.txt" | while read -r path; do
     [ -n "$ONLY_PATH" ] && [ "$path" != "$ONLY_PATH" ] && continue
+    [ "$path" = "$SKIP_PATH" ] && continue
     [ -e "$HOME/$path" ] && echo "$path"
   done
 }
