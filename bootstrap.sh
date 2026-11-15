@@ -3,7 +3,8 @@
 #
 #   ./bootstrap.sh            run every step
 #   ./bootstrap.sh links      only link configs into $HOME
-#   ./bootstrap.sh packages   only install packages
+#   ./bootstrap.sh packages   only install the core desktop packages (packages/core.txt)
+#   ./bootstrap.sh packages-all  install everything recorded from the PC (large)
 #   ./bootstrap.sh system     only keyd config, services, login shell
 #   ./bootstrap.sh check      change nothing, report what each step would do
 #
@@ -15,7 +16,7 @@ set -euo pipefail
 
 readonly REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly HOST_NAME="$(cat /etc/hostname 2>/dev/null || uname -n)"
-readonly REQUIRED_PACMAN_REPOS=(world galaxy extra multilib chaotic-aur)
+readonly REQUIRED_PACMAN_REPOS=(extra chaotic-aur)
 DRY_RUN=0
 
 say()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -141,42 +142,52 @@ check_pacman_repos() {
   done
   if [ "${#missing[@]}" -gt 0 ]; then
     warn "pacman repos missing from /etc/pacman.conf: ${missing[*]}"
-    warn "enable them first (artix-archlinux-support for extra/multilib, https://aur.chaotic.cx for chaotic-aur)"
+    warn "enable them first (artix-archlinux-support for extra, https://aur.chaotic.cx for chaotic-aur)"
     return 1
   fi
 }
 
-step_packages() {
-  say "Installing packages"
-  check_pacman_repos || return 1
-  local to_install not_in_repos
-  to_install=$(comm -12 <(wanted_packages "$REPO_DIR/packages/native.txt" | sort) <(pacman -Slq | sort -u) |
-    grep -vxFf <(pacman -Qq) || true)
-  not_in_repos=$(comm -23 <(wanted_packages "$REPO_DIR/packages/native.txt" | sort) <(pacman -Slq | sort -u) || true)
-  [ -n "$not_in_repos" ] && warn "not in this machine's repos, skipped: $(echo $not_in_repos)"
-  if [ -n "$to_install" ]; then
-    note "repo packages to install: $(echo "$to_install" | wc -l)"
-    # shellcheck disable=SC2086
-    run sudo pacman -S --needed --noconfirm $to_install
-  else
-    note "repo packages: nothing to install"
+# Install every package named on stdin: from the pacman repos when it is
+# there, otherwise from the AUR.
+install_packages() {
+  local wanted missing from_repos from_aur
+  wanted=$(sort -u)
+  missing=$(echo "$wanted" | grep -vxFf <(pacman -Qq) || true)
+  if [ -z "$missing" ]; then
+    note "nothing to install"
+    return 0
   fi
-
-  command -v paru >/dev/null || run sudo pacman -S --needed --noconfirm paru
-  local aur_to_install
-  aur_to_install=$(wanted_packages "$REPO_DIR/packages/aur.txt" | grep -vxFf <(pacman -Qq) || true)
-  if [ -n "$aur_to_install" ]; then
-    note "AUR packages to install: $(echo "$aur_to_install" | wc -l)"
+  from_repos=$(comm -12 <(echo "$missing") <(pacman -Slq | sort -u))
+  from_aur=$(comm -23 <(echo "$missing") <(pacman -Slq | sort -u))
+  if [ -n "$from_repos" ]; then
+    note "from the repos ($(echo "$from_repos" | wc -l)): $(echo $from_repos)"
+    # shellcheck disable=SC2086
+    run sudo pacman -S --needed --noconfirm $from_repos
+  fi
+  if [ -n "$from_aur" ]; then
+    note "from the AUR ($(echo "$from_aur" | wc -l)): $(echo $from_aur)"
     # One at a time, so one broken AUR build does not stop the rest.
     local package failed=()
-    for package in $aur_to_install; do
+    for package in $from_aur; do
       run paru -S --needed --noconfirm --skipreview "$package" || failed+=("$package")
     done
     [ "${#failed[@]}" -gt 0 ] && warn "AUR packages that failed to build: ${failed[*]}"
-  else
-    note "AUR packages: nothing to install"
   fi
   return 0
+}
+
+step_packages() {
+  say "Installing the core desktop packages"
+  check_pacman_repos || return 1
+  command -v paru >/dev/null || run sudo pacman -S --needed --noconfirm paru
+  wanted_packages "$REPO_DIR/packages/core.txt" | install_packages
+}
+
+step_packages_all() {
+  say "Installing every package recorded from the PC"
+  check_pacman_repos || return 1
+  cat <(wanted_packages "$REPO_DIR/packages/native.txt") <(wanted_packages "$REPO_DIR/packages/aur.txt") |
+    install_packages
 }
 
 # --- system ------------------------------------------------------------------
@@ -218,10 +229,11 @@ main() {
   case $step in
     links) step_links ;;
     packages) step_packages ;;
+    packages-all) step_packages_all ;;
     system) step_system ;;
     check) DRY_RUN=1; step_packages || true; step_links; step_system ;;
     all) step_packages; step_links; step_system ;;
-    *) echo "usage: $0 [all|links|packages|system|check]" >&2; exit 2 ;;
+    *) echo "usage: $0 [all|links|packages|packages-all|system|check]" >&2; exit 2 ;;
   esac
   say "Done ($step)"
 }
