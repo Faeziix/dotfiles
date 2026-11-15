@@ -1,0 +1,33 @@
+[submodule "configs/.config/nvim"]
+	path = configs/.config/nvim
+	url = git@github-personal:faeziix/nvim
+[submodule "configs/.config/tmux/plugins/tpm"]
+	path = configs/.config/tmux/plugins/tpm
+	url = https://github.com/tmux-plugins/tpm.git
+[submodule "configs/.config/tmux/plugins/tmux"]
+	path = configs/.config/tmux/plugins/tmux
+	url = https://github.com/catppuccin/tmux
+[submodule "configs/.config/tmux/plugins/extrakto"]
+	path = configs/.config/tmux/plugins/extrakto
+	url = https://github.com/laktak/extrakto
+[submodule "configs/.config/tmux/plugins/tmux-continuum"]
+	path = configs/.config/tmux/plugins/tmux-continuum
+	url = https://github.com/tmux-plugins/tmux-continuum
+[submodule "configs/.config/tmux/plugins/tmux-resurrect"]
+	path = configs/.config/tmux/plugins/tmux-resurrect
+	url = https://github.com/tmux-plugins/tmux-resurrect
+[submodule "configs/.config/tmux/plugins/tmux-sensible"]
+	path = configs/.config/tmux/plugins/tmux-sensible
+	url = https://github.com/tmux-plugins/tmux-sensible
+[submodule "configs/.config/tmux/plugins/tmux-thumbs"]
+	path = configs/.config/tmux/plugins/tmux-thumbs
+	url = https://github.com/fcsonline/tmux-thumbs
+[submodule "configs/.config/tmux/plugins/tmux-yank"]
+	path = configs/.config/tmux/plugins/tmux-yank
+	url = https://github.com/tmux-plugins/tmux-yank
+[submodule "configs/.config/tmux/plugins/vim-tmux-navigator"]
+	path = configs/.config/tmux/plugins/vim-tmux-navigator
+	url = https://github.com/christoomey/vim-tmux-navigator
+[submodule "scripts/.scripts/jumper-repo"]
+	path = scripts/.scripts/jumper-repo
+	url = https://github.com/NoahPsight/jumper.git
