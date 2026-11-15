@@ -2,6 +2,7 @@
 # Switch keyboard layout when Alt+Shift is pressed and released on its own.
 # xkb's grp:alt_shift_toggle fires on press, which breaks Alt+Shift+<key> binds.
 # Reads the keyd virtual keyboard (keyd grabs the physical ones).
+import json
 import subprocess
 import time
 
@@ -11,6 +12,18 @@ from evdev import ecodes as e
 DEVICE_NAME = "keyd virtual keyboard"
 ALTS = {e.KEY_LEFTALT, e.KEY_RIGHTALT}
 SHIFTS = {e.KEY_LEFTSHIFT, e.KEY_RIGHTSHIFT}
+
+
+def sync_espanso():
+    """Pause espanso off the US layout so Persian typing never expands."""
+    try:
+        out = subprocess.run(["niri", "msg", "-j", "keyboard-layouts"],
+                             capture_output=True, text=True).stdout
+        state = "enable" if json.loads(out)["current_idx"] == 0 else "disable"
+        subprocess.Popen(["espanso", "cmd", state],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, ValueError, KeyError):
+        pass  # espanso not installed or niri unavailable
 
 
 def find_device():
@@ -40,6 +53,7 @@ def watch(dev):
             if armed and ev.code in ALTS | SHIFTS:
                 armed = False
                 subprocess.run(["niri", "msg", "action", "switch-layout", "next"])
+                sync_espanso()
 
 
 while True:

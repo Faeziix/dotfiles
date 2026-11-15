@@ -1,0 +1,7 @@
+// Named workspaces used by scripts/niri-workspace-launcher.
+// Copy this to hosts/<hostname>/outputs.kdl to pin them to monitors.
+workspace "b"
+workspace "t"
+workspace "r"
+workspace "s"
+workspace "m"

@@ -4,13 +4,13 @@ output "PNP(BNQ) BenQ GW2480 ET57P00673SL0" {
     mode "1920x1080@60.000"
     scale 1
     position x=0 y=0
+    variable-refresh-rate on-demand=true
 }
 
 output "HKC OVERSEAS LIMITED G2511E 0000000000001" {
-    mode "1920x1080@300.000"
+    mode "1920x1080@143.999"
     scale 1
     position x=1920 y=0
-    variable-refresh-rate on-demand=true
     hot-corners {
         off
     }

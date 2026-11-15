@@ -1,0 +1,6 @@
+# Per-machine files, created by bootstrap from hosts/<hostname>/
+/outputs.kdl
+/dms/outputs.kdl
+*.bak*
+*.backup*
+__pycache__/

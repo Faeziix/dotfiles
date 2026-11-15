@@ -13,3 +13,11 @@ workspace "s" {
 workspace "m" {
   open-on-output "HKC OVERSEAS LIMITED G2511E 0000000000001"
 }
+
+// Koorui (HKC G2511E): 300 Hz at 8-bit colour, same as Hyprland uses.
+// niri allowed up to 16 bits per channel, which goes black at 300 Hz.
+output "HKC OVERSEAS LIMITED G2511E 0000000000001" {
+    mode "1920x1080@300.000"
+    max-bpc 8
+    variable-refresh-rate on-demand=true
+}
