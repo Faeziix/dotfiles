@@ -18,6 +18,7 @@ spawn-at-startup "pipewire"
 spawn-at-startup "pipewire-pulse"
 spawn-sh-at-startup "~/.local/bin/start-wireplumber.sh"
 spawn-sh-at-startup "~/.local/bin/start-mic-chain.sh"
+spawn-sh-at-startup "~/.local/bin/mic-chain-watchdog"  // restarts the leaking mic filter chain when idle and >1 GB
 // spawn-at-startup "mpris-proxy"
 spawn-at-startup "kdeconnect-indicator"
 spawn-at-startup "blueman-applet"
