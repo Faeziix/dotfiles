@@ -1,0 +1,354 @@
+diff --git a/espanso-engine/src/event/effect.rs b/espanso-engine/src/event/effect.rs
+index fa3a72b..a134364 100644
+--- a/espanso-engine/src/event/effect.rs
++++ b/espanso-engine/src/event/effect.rs
+@@ -56,6 +56,20 @@ pub enum TextInjectMode {
+ #[derive(Debug, Clone)]
+ pub struct KeySequenceInjectRequest {
+     pub keys: Vec<Key>,
++    pub separator_step: SeparatorStep,
++}
++
++/// Local patch: a word match leaves its separator on screen and steps the
++/// cursor around it. Marks those two key sequences, so that keys typed after
++/// the separator while the injection waited can be stepped over as well.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
++pub enum SeparatorStep {
++    #[default]
++    None,
++    /// Moves left over the separator, then deletes the trigger.
++    Before,
++    /// Moves right over the separator, after the replacement is typed.
++    After,
+ }
+ 
+ #[derive(Debug, Clone)]
+diff --git a/espanso-engine/src/lib.rs b/espanso-engine/src/lib.rs
+index 2b05942..c4a59e2 100644
+--- a/espanso-engine/src/lib.rs
++++ b/espanso-engine/src/lib.rs
+@@ -29,6 +29,7 @@ use self::{
+ pub mod dispatch;
+ pub mod event;
+ pub mod funnel;
++pub mod pending_input;
+ pub mod process;
+ 
+ pub struct Engine<'a> {
+diff --git a/espanso-engine/src/process/middleware/action.rs b/espanso-engine/src/process/middleware/action.rs
+index 8f6ed44..81bac95 100644
+--- a/espanso-engine/src/process/middleware/action.rs
++++ b/espanso-engine/src/process/middleware/action.rs
+@@ -21,7 +21,7 @@ use super::super::Middleware;
+ use crate::event::{
+     effect::{
+         HtmlInjectRequest, ImageInjectRequest, KeySequenceInjectRequest, MarkdownInjectRequest,
+-        TextInjectMode, TextInjectRequest,
++        SeparatorStep, TextInjectMode, TextInjectRequest,
+     },
+     input::Key,
+     internal::{DiscardPreviousEvent, TextFormat},
+@@ -112,6 +112,7 @@ impl Middleware for ActionMiddleware<'_> {
+                         keys: (0..m_event.cursor_hint_back_count)
+                             .map(|_| Key::ArrowLeft)
+                             .collect(),
++                        separator_step: SeparatorStep::None,
+                     }),
+                 )
+             }
+@@ -140,6 +141,11 @@ impl Middleware for ActionMiddleware<'_> {
+                             .map(|_| Key::ArrowLeft)
+                             .chain((0..backspace_count).map(|_| Key::Backspace))
+                             .collect(),
++                        separator_step: if right_len > 0 {
++                            SeparatorStep::Before
++                        } else {
++                            SeparatorStep::None
++                        },
+                     }),
+                 )
+             }
+@@ -160,6 +166,7 @@ impl Middleware for ActionMiddleware<'_> {
+                     event.source_id,
+                     EventType::KeySequenceInject(KeySequenceInjectRequest {
+                         keys: (0..backspace_count).map(|_| Key::Backspace).collect(),
++                        separator_step: SeparatorStep::None,
+                     }),
+                 )
+             }
+diff --git a/espanso-engine/src/process/middleware/cursor_hint.rs b/espanso-engine/src/process/middleware/cursor_hint.rs
+index 7367472..4dae38b 100644
+--- a/espanso-engine/src/process/middleware/cursor_hint.rs
++++ b/espanso-engine/src/process/middleware/cursor_hint.rs
+@@ -19,7 +19,7 @@
+ 
+ use super::super::Middleware;
+ use crate::event::{
+-    effect::{CursorHintCompensationEvent, KeySequenceInjectRequest},
++    effect::{CursorHintCompensationEvent, KeySequenceInjectRequest, SeparatorStep},
+     input::Key,
+     internal::RenderedEvent,
+     Event, EventType,
+@@ -55,6 +55,7 @@ impl Middleware for CursorHintMiddleware {
+                     event.source_id,
+                     EventType::KeySequenceInject(KeySequenceInjectRequest {
+                         keys: right_separator.chars().map(|_| Key::ArrowRight).collect(),
++                        separator_step: SeparatorStep::After,
+                     }),
+                 ));
+             }
+diff --git a/espanso-engine/src/process/middleware/delay_modifiers.rs b/espanso-engine/src/process/middleware/delay_modifiers.rs
+index 94f1bf6..c14e302 100644
+--- a/espanso-engine/src/process/middleware/delay_modifiers.rs
++++ b/espanso-engine/src/process/middleware/delay_modifiers.rs
+@@ -17,12 +17,14 @@
+  * along with espanso.  If not, see <https://www.gnu.org/licenses/>.
+  */
+ 
++use std::cell::Cell;
+ use std::time::{Duration, Instant};
+ 
+ use log::{trace, warn};
+ 
+ use super::super::Middleware;
+-use crate::event::{Event, EventType};
++use crate::event::{effect::SeparatorStep, input::Key, Event, EventType};
++use crate::pending_input;
+ 
+ /// Maximum time to wait for modifiers being released before
+ /// giving up.
+@@ -38,11 +40,17 @@ pub trait ModifierStatusProvider {
+ /// the keys being injected.
+ pub struct DelayForModifierReleaseMiddleware<'a> {
+     provider: &'a dyn ModifierStatusProvider,
++    // Local patch: characters typed after the separator before the injection
++    // began; the cursor steps over them on the way back and again on the way out.
++    typed_after_separator: Cell<usize>,
+ }
+ 
+ impl<'a> DelayForModifierReleaseMiddleware<'a> {
+     pub fn new(provider: &'a dyn ModifierStatusProvider) -> Self {
+-        Self { provider }
++        Self {
++            provider,
++            typed_after_separator: Cell::new(0),
++        }
+     }
+ }
+ 
+@@ -51,7 +59,7 @@ impl Middleware for DelayForModifierReleaseMiddleware<'_> {
+         "delay_modifiers"
+     }
+ 
+-    fn next(&self, event: Event, _: &mut dyn FnMut(Event)) -> Event {
++    fn next(&self, mut event: Event, _: &mut dyn FnMut(Event)) -> Event {
+         if is_injection_event(&event.etype) {
+             let start = Instant::now();
+             while self.provider.is_any_conflicting_modifier_pressed() {
+@@ -69,6 +77,29 @@ impl Middleware for DelayForModifierReleaseMiddleware<'_> {
+             }
+         }
+ 
++        // Local patch. This runs last, right before the keys go out, so it is the
++        // latest moment to learn what the user typed while we waited above.
++        // "te? " typed fast (Shift still down on the space) used to send the
++        // cursor back one step short, between "?" and the space.
++        if let EventType::KeySequenceInject(request) = &mut event.etype {
++            match request.separator_step {
++                SeparatorStep::Before => {
++                    let extra = pending_input::chars_typed_after(event.source_id);
++                    self.typed_after_separator.set(extra);
++                    request
++                        .keys
++                        .splice(0..0, std::iter::repeat(Key::ArrowLeft).take(extra));
++                }
++                SeparatorStep::After => {
++                    let extra = self.typed_after_separator.take();
++                    request
++                        .keys
++                        .extend(std::iter::repeat(Key::ArrowRight).take(extra));
++                }
++                SeparatorStep::None => {}
++            }
++        }
++
+         event
+     }
+ }
+@@ -85,3 +116,66 @@ fn is_injection_event(event_type: &EventType) -> bool {
+             | EventType::MarkdownInject(_)
+     )
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::event::effect::KeySequenceInjectRequest;
++    use crate::pending_input::KeyPress;
++
++    struct NoModifiers;
++    impl ModifierStatusProvider for NoModifiers {
++        fn is_any_conflicting_modifier_pressed(&self) -> bool {
++            false
++        }
++    }
++
++    fn keys_after(middleware: &DelayForModifierReleaseMiddleware, id: u32, keys: Vec<Key>, step: SeparatorStep) -> Vec<Key> {
++        let event = Event::caused_by(
++            id,
++            EventType::KeySequenceInject(KeySequenceInjectRequest {
++                keys,
++                separator_step: step,
++            }),
++        );
++        match middleware.next(event, &mut |_| {}).etype {
++            EventType::KeySequenceInject(request) => request.keys,
++            _ => unreachable!(),
++        }
++    }
++
++    #[test]
++    fn steps_over_keys_typed_after_the_separator() {
++        let middleware = DelayForModifierReleaseMiddleware::new(&NoModifiers);
++
++        // "te?" then a space before the injection starts.
++        pending_input::record(1000, KeyPress::Char); // ?
++        pending_input::record(1001, KeyPress::Char); // space
++        let before = keys_after(
++            &middleware,
++            1000,
++            vec![Key::ArrowLeft, Key::Backspace, Key::Backspace],
++            SeparatorStep::Before,
++        );
++        assert_eq!(
++            before,
++            vec![Key::ArrowLeft, Key::ArrowLeft, Key::Backspace, Key::Backspace]
++        );
++        let after = keys_after(&middleware, 1000, vec![Key::ArrowRight], SeparatorStep::After);
++        assert_eq!(after, vec![Key::ArrowRight, Key::ArrowRight]);
++
++        // Nothing typed since: unchanged.
++        pending_input::record(1010, KeyPress::Char);
++        let before = keys_after(&middleware, 1010, vec![Key::ArrowLeft, Key::Backspace], SeparatorStep::Before);
++        assert_eq!(before, vec![Key::ArrowLeft, Key::Backspace]);
++        let after = keys_after(&middleware, 1010, vec![Key::ArrowRight], SeparatorStep::After);
++        assert_eq!(after, vec![Key::ArrowRight]);
++
++        // A Backspace since: do not guess.
++        pending_input::record(1020, KeyPress::Char);
++        pending_input::record(1021, KeyPress::Char);
++        pending_input::record(1022, KeyPress::Other);
++        let before = keys_after(&middleware, 1020, vec![Key::ArrowLeft, Key::Backspace], SeparatorStep::Before);
++        assert_eq!(before, vec![Key::ArrowLeft, Key::Backspace]);
++    }
++}
+diff --git a/espanso/src/cli/worker/engine/funnel/mod.rs b/espanso/src/cli/worker/engine/funnel/mod.rs
+index a49e20d..dd0dbf0 100644
+--- a/espanso/src/cli/worker/engine/funnel/mod.rs
++++ b/espanso/src/cli/worker/engine/funnel/mod.rs
+@@ -99,6 +99,11 @@ pub fn init_and_spawn(
+                             // Generate a monotonically increasing id for the current event
+                             let source_id = sequencer_clone.next_id();
+ 
++                            // Local patch: see espanso_engine::pending_input.
++                            if let Some(press) = classify_key_press(&event) {
++                                espanso_engine::pending_input::record(source_id, press);
++                            }
++
+                             sender
+                                 .send((event, source_id))
+                                 .expect("unable to send to the source channel");
+@@ -164,3 +169,27 @@ fn get_modifier_status(event: &InputEvent) -> Option<(Modifier, bool)> {
+         _ => None,
+     }
+ }
++
++/// Local patch: what a key press does to the text on screen, for
++/// `espanso_engine::pending_input`. None for releases and bare modifiers.
++fn classify_key_press(event: &InputEvent) -> Option<espanso_engine::pending_input::KeyPress> {
++    use espanso_detect::event::Key;
++    use espanso_engine::pending_input::KeyPress;
++
++    let InputEvent::Keyboard(keyboard_event) = event else {
++        return None;
++    };
++    if keyboard_event.status != Status::Pressed {
++        return None;
++    }
++    match keyboard_event.key {
++        Key::Alt | Key::Control | Key::Meta | Key::Shift | Key::CapsLock | Key::NumLock => None,
++        Key::Other(_) | Key::Space => match keyboard_event.value.as_deref() {
++            Some(value) if value.chars().count() == 1 && !value.chars().any(char::is_control) => {
++                Some(KeyPress::Char)
++            }
++            _ => Some(KeyPress::Other),
++        },
++        _ => Some(KeyPress::Other),
++    }
++}
+diff --git a/espanso-engine/src/pending_input.rs b/espanso-engine/src/pending_input.rs
+new file mode 100644
+index 00000000..3d3b948c
+--- /dev/null
++++ b/espanso-engine/src/pending_input.rs
+@@ -0,0 +1,60 @@
++/*
++ * This file is part of espanso.
++ *
++ * espanso is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ */
++
++//! Local patch: the keys the user pressed, by source id, as the detection
++//! thread sees them. The engine handles events some time after they happen,
++//! so when an injection starts, keys typed after the event that caused it may
++//! already be on screen. `chars_typed_after` says how many characters that is,
++//! so the cursor can step over them (see the delay_modifiers middleware).
++
++use std::collections::VecDeque;
++use std::sync::Mutex;
++
++use crate::event::SourceId;
++
++/// What a key press did to the text on screen.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum KeyPress {
++    /// Typed one printable character.
++    Char,
++    /// Anything else (Backspace, arrows, Enter...): the text can no longer be
++    /// counted on.
++    Other,
++}
++
++/// Only the latest presses matter: an injection starts a few keys after its cause.
++const KEPT: usize = 256;
++
++static PRESSES: Mutex<VecDeque<(SourceId, KeyPress)>> = Mutex::new(VecDeque::new());
++
++/// Records a key press, from the detection thread, under the id its event gets.
++pub fn record(source_id: SourceId, press: KeyPress) {
++    let mut presses = PRESSES.lock().expect("unable to lock pending input");
++    presses.push_back((source_id, press));
++    while presses.len() > KEPT {
++        presses.pop_front();
++    }
++}
++
++/// How many characters were typed after the event `source_id`. 0 when any
++/// other key was pressed since: then nothing is guessed.
++pub fn chars_typed_after(source_id: SourceId) -> usize {
++    let presses = PRESSES.lock().expect("unable to lock pending input");
++    let mut count = 0;
++    for (id, press) in presses.iter() {
++        if *id <= source_id {
++            continue;
++        }
++        match press {
++            KeyPress::Char => count += 1,
++            KeyPress::Other => return 0,
++        }
++    }
++    count
++}

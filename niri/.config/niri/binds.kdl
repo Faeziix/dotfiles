@@ -125,6 +125,7 @@ binds {
   Alt+Print hotkey-overlay-title="Screenshot: Current Window" { spawn-sh "~/.config/niri/scripts/screenshot.sh window"; }
 
   Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+  Mod+Shift+S hotkey-overlay-title="Shorthand on/off" { spawn-sh "~/.config/niri/scripts/shorthand-toggle"; }
 
   Mod+Shift+E { quit; }
   Ctrl+Alt+Delete hotkey-overlay-title="Task Manager" { spawn "dms" "ipc" "call" "processlist" "focusOrToggle"; }

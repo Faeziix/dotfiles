@@ -3,6 +3,7 @@
 # xkb's grp:alt_shift_toggle fires on press, which breaks Alt+Shift+<key> binds.
 # Reads the keyd virtual keyboard (keyd grabs the physical ones).
 import json
+import os
 import subprocess
 import time
 
@@ -20,6 +21,9 @@ def sync_espanso():
         out = subprocess.run(["niri", "msg", "-j", "keyboard-layouts"],
                              capture_output=True, text=True).stdout
         state = "enable" if json.loads(out)["current_idx"] == 0 else "disable"
+        # Shorthand switched off by hand (scripts/shorthand-toggle): leave it off.
+        if os.path.exists(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "shorthand-off")):
+            state = "disable"
         subprocess.Popen(["espanso", "cmd", state],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (OSError, ValueError, KeyError):

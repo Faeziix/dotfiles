@@ -1,0 +1,353 @@
+<title>Sound Shorthand</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Source+Sans+3:wght@400;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: same steno-pad world as Gregg Briefs. A single reading column for the
+   theory, then a wide lookup table; codes always in mono red-ink. */
+:root {
+  --paper: #edf2e4;
+  --paper-2: #e3ead8;
+  --ink: #1e2a22;
+  --ink-soft: #55665a;
+  --rule: #b9cbb0;
+  --margin: #b4433a;
+  --code-bg: #f8faf3;
+  --hi: #f3dccf;
+  --display: "Young Serif", Georgia, "Times New Roman", serif;
+  --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #131915; --paper-2: #1a221c; --ink: #dce6d7; --ink-soft: #95a798;
+    --rule: #2c3a30; --margin: #e0786c; --code-bg: #0e130f; --hi: #4a2a24; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #131915; --paper-2: #1a221c; --ink: #dce6d7; --ink-soft: #95a798;
+  --rule: #2c3a30; --margin: #e0786c; --code-bg: #0e130f; --hi: #4a2a24; color-scheme: dark;
+}
+
+body { background: var(--paper); color: var(--ink); font: 400 16px/1.55 var(--body); }
+.page {
+  max-width: 980px;
+  margin: 0 auto;
+  padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid;
+  gap: 48px;
+}
+section { display: grid; gap: 16px; min-width: 0; }
+header { display: grid; gap: 10px; max-width: 66ch; }
+.eyebrow { font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--margin); }
+h1 { font: 400 clamp(36px, 6vw, 54px)/1.05 var(--display); margin: 0; text-wrap: balance; }
+h2 { font: 400 26px/1.2 var(--display); margin: 0; text-wrap: balance; }
+h3 { font: 600 17px/1.3 var(--body); margin: 0; }
+p { margin: 0; }
+.lede { color: var(--ink-soft); font-size: 18px; }
+.prose { max-width: 66ch; color: var(--ink-soft); }
+code, kbd, .c {
+  font: 500 .92em/1 var(--mono);
+  background: var(--code-bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+.c { color: var(--margin); font-weight: 600; }
+
+/* Summary numbers */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--ink); }
+.stat { display: grid; gap: 4px; padding: 14px 14px 14px 0; border-bottom: 1px solid var(--rule); }
+.stat + .stat { padding-left: 14px; border-left: 1px solid var(--rule); }
+.stat b { font: 400 34px/1 var(--display); font-variant-numeric: tabular-nums; }
+.stat span { color: var(--ink-soft); font-size: 14px; }
+
+/* Rules */
+.layers { display: grid; gap: 28px; }
+.layer { display: grid; grid-template-columns: 7ch minmax(0, 1fr); gap: 4px 20px; }
+.layer > .n { font: 400 30px/1 var(--display); color: var(--margin); }
+.layer > div { display: grid; gap: 10px; min-width: 0; }
+.layer ol, .layer ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+
+.sounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0; border-top: 1px solid var(--rule); }
+.sound { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+.sound .c { min-width: 2.2ch; text-align: center; }
+.sound span { color: var(--ink-soft); font-size: 15px; }
+
+.worked { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+th { font: 600 12px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 2px solid var(--ink); }
+tr.win td { background: var(--hi); }
+tr.win td:first-child { font-weight: 600; }
+
+/* Lookup */
+.tools { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; }
+.field { display: grid; gap: 6px; flex: 1 1 240px; max-width: 340px; min-width: 0; }
+.field label { font-size: 14px; color: var(--ink-soft); }
+input[type="search"] {
+  font: 500 16px/1 var(--mono); color: var(--ink); background: var(--code-bg);
+  border: 1px solid var(--rule); border-radius: 4px; padding: 10px 12px; width: 100%; box-sizing: border-box;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  font: 600 13px/1 var(--body); color: var(--ink); background: transparent;
+  border: 1px solid var(--rule); border-radius: 999px; padding: 7px 11px; cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.chip .k { font: 500 12px/1 var(--mono); opacity: .7; margin-left: 4px; }
+input:focus-visible, .chip:focus-visible, button:focus-visible { outline: 2px solid var(--margin); outline-offset: 2px; }
+.count { font: 500 14px/1 var(--mono); color: var(--ink-soft); }
+.lookup td.w { font-weight: 600; }
+.lookup td.r, .lookup td.s { font: 500 13px/1 var(--mono); color: var(--ink-soft); white-space: nowrap; }
+.rule-tag { font: 600 12px/1 var(--mono); white-space: nowrap; }
+.rule-tag.c { color: var(--ink-soft); }
+.bd { font: 500 14px/1.6 var(--mono); color: var(--ink-soft); }
+.bd .on { color: var(--margin); font-weight: 600; }
+.bd .pre, .bd .sfx { color: var(--ink); }
+.bd .sep { opacity: .45; padding: 0 3px; }
+.why { color: var(--ink-soft); font-size: 14px; }
+.more { justify-self: start; font: 600 14px/1 var(--body); color: var(--ink); background: transparent; border: 1px solid var(--rule); border-radius: 4px; padding: 10px 14px; cursor: pointer; }
+
+/* Decisions */
+.decisions { display: grid; gap: 18px; }
+.decision { display: grid; gap: 6px; padding-left: 16px; border-left: 3px solid var(--margin); max-width: 70ch; }
+.decision p { color: var(--ink-soft); }
+
+@media (max-width: 680px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat:nth-child(3) { padding-left: 0; border-left: 0; }
+  .layer { grid-template-columns: minmax(0, 1fr); }
+  .lookup .hide-sm { display: none; }
+}
+</style>
+
+<div class="page">
+  <header>
+    <div class="eyebrow">Shorthand theory · the 30,000 most common English words</div>
+    <h1>Sound Shorthand</h1>
+    <p class="lede">One set of rules that turns any word into a short code made of the word's own letters, in order. The words you type most get the shortest codes, and every other word takes the shortest one still free. The page keeps its old name: codes are no longer built from sounds.</p>
+  </header>
+
+  <section aria-labelledby="results-title">
+    <h2 id="results-title">Results</h2>
+    <div class="stats" id="stats"></div>
+    <p class="prose" id="stats-note"></p>
+  </section>
+
+  <section aria-labelledby="rules-title">
+    <h2 id="rules-title">The rules</h2>
+    <p class="prose">Three layers, in order. Shorter codes are handed out first, to the words that earn them most.</p>
+    <div class="layers">
+      <div class="layer">
+        <div class="n">1</div>
+        <div>
+          <h3>Your most-typed words</h3>
+          <p class="prose">Most typed first, each word takes the most natural two-letter code that no word typed more has, else a three-letter one: <span class="c">cr</span> create, <span class="c">wb</span> website, <span class="c">ud</span> update, <span class="c">pj</span> project. Short words use first and last consonant (<span class="c">lk</span> like, <span class="c">fm</span> from); longer ones the consonants in order. A four-letter word counts double, because two letters is the only code that pays for it. An ending follows its word: <span class="c">cr</span> + <span class="c">d</span> = <span class="c">crd</span> created.</p>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="n">2</div>
+        <div>
+          <h3>Briefs and phrases</h3>
+          <p class="prose">Hand-picked codes that stay fixed: one letter for the commonest words (<span class="c">t</span> the, <span class="c">n</span> and), phrases (<span class="c">inh</span> in the, <span class="c">sb</span> should be) and contractions (<span class="c">dnt</span> don't, <span class="c">ttz</span> that's). A hand-picked brief for a single word, such as <span class="c">bc</span> because, gives way when layer 1 hands its word or its code to something you type more.</p>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="n">3</div>
+        <div>
+          <h3>Every other word, shortest first</h3>
+          <ol>
+            <li><b>Three letters where a natural code is free.</b> Most common word first. Natural means the first consonants, the first two and the last, or the first letter with two later consonants: <span class="c">hsr</span> history, <span class="c">pdn</span> president, <span class="c">cmf</span> comfortable.</li>
+            <li><b>Otherwise the four-letter rule.</b> Peel off the ending (up to two) and the prefix, if what is left is a real word. Drop the vowels, keep a vowel the word starts with, and count a doubled letter once.</li>
+            <li><b>Keep the first three consonant letters and the last,</b> then put the prefix letter in front and the ending letters after: computer = <span class="c">c</span> + <span class="c">ptr</span> = <span class="c">cptr</span>, disagree = <span class="c">ds</span> + <span class="c">gr</span> = <span class="c">dsgr</span>.</li>
+            <li><b>On a clash,</b> the word tries any three later consonants, then one more consonant, then its first vowel after the first letter.</li>
+            <li><b>A gh you do not say is left out</b> and the word keeps its vowel: <span class="c">lit</span> light.</li>
+          </ol>
+          <div class="worked">
+            <table>
+              <thead><tr><th>Prefix</th><th>Letter</th><th>Ending</th><th>Letter</th><th>Ending</th><th>Letter</th></tr></thead>
+              <tbody>
+                <tr><td>re-</td><td><span class="c">r</span></td><td>-s, -es</td><td><span class="c">s</span></td><td>-ment</td><td><span class="c">m</span></td></tr>
+                <tr><td>un-</td><td><span class="c">u</span></td><td>-ed</td><td><span class="c">d</span></td><td>-ness</td><td><span class="c">ns</span></td></tr>
+                <tr><td>dis-</td><td><span class="c">ds</span></td><td>-ing</td><td><span class="c">g</span></td><td>-ful</td><td><span class="c">f</span></td></tr>
+                <tr><td>com-, con-</td><td><span class="c">c</span></td><td>-ly</td><td><span class="c">l</span></td><td>-able, -ible</td><td><span class="c">b</span></td></tr>
+                <tr><td>ex-</td><td><span class="c">x</span></td><td>-er</td><td><span class="c">r</span></td><td>-ity</td><td><span class="c">t</span></td></tr>
+                <tr><td></td><td></td><td>-tion, -sion</td><td><span class="c">n</span></td><td>-ize</td><td><span class="c">z</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="n">+</div>
+        <div>
+          <h3>Safety</h3>
+          <ul>
+            <li><b>Spelled from the word:</b> every code is letters of its word, in the word's order. The one exception is <span class="c">z</span> for 's.</li>
+            <li><b>Never a code:</b> anything you type as-is, such as real words, shell commands, tech abbreviations like <code>src</code> or <code>cfg</code>, the tokens found in your own prompts, and your list in <code>blocked-codes.txt</code>.</li>
+            <li><b>Only if it pays:</b> a code must save at least 2 keys. A four-letter word needs a two-letter code, and those are kept for the words you type.</li>
+            <li><b>Two tiers:</b> the 10,000 most common words pick before the next 20,000.</li>
+            <li><b>No names:</b> people, places, days, months, languages and brands get no code, unless you type them often.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="lookup-title">
+    <h2 id="lookup-title">Every word</h2>
+    <p class="prose">Search a word or a code. For rule-built codes the breakdown shows the prefix, the leading vowel, the consonant letters (the ones used are in red) and the endings.</p>
+    <div class="tools">
+      <div class="field">
+        <label for="q">Find a word or code</label>
+        <input type="search" id="q" placeholder="e.g. computer or cptr" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="chips" id="chips" role="group" aria-label="Filter by rule"></div>
+    </div>
+    <p class="count" id="count"></p>
+    <div class="worked">
+      <table class="lookup">
+        <thead><tr><th>Word</th><th>Code</th><th class="hide-sm">Saves</th><th>How</th><th>Breakdown</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <button type="button" class="more" id="more">Show more</button>
+  </section>
+
+</div>
+
+<script>
+// rows.json: [word, rank, code|null, how, detail]. how: u one of your most-typed words, b brief,
+// bs brief+ending, k shortest free code, c core rule, m one more consonant, v vowel added,
+// x not coded. detail: prefix|lead|consonants|endings|stem|n.
+fetch("rows.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(DATA => {
+
+const HOW = {
+  u: "Your word", k: "Shortest free", c: "Four-letter rule", m: "More consonants", v: "Vowel added",
+  b: "Brief", bs: "Word + ending", x: "Not coded"
+};
+const ORDER = ["u", "k", "c", "m", "v", "b", "bs", "x"];
+
+function fmt(n) { return n.toLocaleString("en-US"); }
+
+// Summary numbers, computed from the rows so they always match the table.
+(function stats() {
+  const coded = DATA.filter(r => r[2]);
+  const short = coded.filter(r => r[2].length <= 3).length;
+  const letters = coded.reduce((a, r) => a + r[0].length, 0);
+  const saved = coded.reduce((a, r) => a + r[0].length - r[2].length, 0);
+  const notCoded = DATA.length - coded.length;
+  const box = document.getElementById("stats");
+  const items = [
+    [fmt(coded.length), "words with a code"],
+    [Math.round(100 * short / coded.length) + "%", "have three letters or fewer"],
+    [Math.round(100 * saved / letters) + "%", "of letters saved on them"],
+    [fmt(notCoded), "typed in full"]
+  ];
+  for (const [b, s] of items) {
+    const d = document.createElement("div");
+    d.className = "stat";
+    d.innerHTML = "<b></b><span></span>";
+    d.children[0].textContent = b;
+    d.children[1].textContent = s;
+    box.append(d);
+  }
+  document.getElementById("stats-note").textContent =
+    "Out of the 30,000 most common words, the shorter ones (under 5 letters) are left to normal typing. " +
+    "\"Typed in full\" are words whose every candidate code was taken or saved too little. " +
+    "Names (people, places, days, months) were left out before coding.";
+})();
+
+// Which consonants the rule used: first 3 + last, or first n-1 + last for that fallback.
+function picked(cons, how, nUsed) {
+  const n = +nUsed || (how === "m" ? 5 : 4);
+  if (cons.length <= n) return cons.split("").map(() => true);
+  return cons.split("").map((_, i) => i < n - 1 || i === cons.length - 1);
+}
+
+function breakdown(r) {
+  const td = document.createElement("td");
+  const how = r[3];
+  if (how === "x") { td.className = "why"; td.textContent = r[4] || ""; return td; }
+  if (how === "b") { td.className = "why"; td.textContent = "hand-picked brief"; return td; }
+  if (how === "u") { td.className = "why"; td.textContent = "one of your most-typed words: the shortest code free at its turn"; return td; }
+  if (how === "k") { td.className = "why"; td.textContent = "shortest free code from its letters, in order"; return td; }
+  const [pre, lead, cons, sfx, stem, nUsed] = r[4].split("|");
+  td.className = "bd";
+  const add = (text, cls) => { const s = document.createElement("span"); if (cls) s.className = cls; s.textContent = text; td.append(s); };
+  if (how === "bs") {
+    add(stem, "pre"); add("→", "sep"); add(r[2].slice(0, r[2].length - sfx.replace(/,/g, "").length), "on");
+    add("+", "sep"); add(sfx.replace(/,/g, " "), "sfx");
+    return td;
+  }
+  if (pre) { add(pre, "pre"); add("·", "sep"); }
+  if (lead) { add(lead, "on"); }
+  const flags = picked(cons, how, nUsed);
+  cons.split("").forEach((ch, i) => add(ch, flags[i] ? "on" : ""));
+  if (sfx) { add("+", "sep"); add(sfx.replace(/,/g, " "), "sfx"); }
+  if (how === "v") { add("→", "sep"); add(r[2], "on"); }
+  return td;
+}
+
+let active = new Set(["u", "k", "c", "m", "v", "b", "bs"]);
+let limit = 150;
+const q = document.getElementById("q");
+
+const chipBox = document.getElementById("chips");
+for (const k of ORDER) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "chip";
+  b.id = "chip-" + k;
+  b.setAttribute("aria-pressed", active.has(k) ? "true" : "false");
+  const n = DATA.filter(r => r[3] === k).length;
+  b.innerHTML = "<span></span><span class='k'></span>";
+  b.children[0].textContent = HOW[k];
+  b.children[1].textContent = fmt(n);
+  b.addEventListener("click", () => {
+    active.has(k) ? active.delete(k) : active.add(k);
+    b.setAttribute("aria-pressed", active.has(k) ? "true" : "false");
+    limit = 150;
+    render();
+  });
+  chipBox.append(b);
+}
+
+function render() {
+  const s = q.value.trim().toLowerCase();
+  const hits = DATA.filter(r => active.has(r[3]) &&
+    (!s || r[0].startsWith(s) || (r[2] && r[2].startsWith(s))));
+  if (s) hits.sort((a, b) => (a[0] === s || a[2] === s ? -1 : 0) - (b[0] === s || b[2] === s ? -1 : 0));
+  const body = document.getElementById("rows");
+  body.textContent = "";
+  for (const r of hits.slice(0, limit)) {
+    const tr = document.createElement("tr");
+    const w = document.createElement("td"); w.className = "w"; w.textContent = r[0];
+    const c = document.createElement("td");
+    if (r[2]) { const sp = document.createElement("span"); sp.className = "c"; sp.textContent = r[2]; c.append(sp); }
+    else c.textContent = "—";
+    const sv = document.createElement("td"); sv.className = "s hide-sm";
+    sv.textContent = r[2] ? "−" + (r[0].length - r[2].length) : "";
+    const h = document.createElement("td");
+    const tag = document.createElement("span"); tag.className = "rule-tag" + (r[3] === "c" ? " c" : "");
+    tag.textContent = HOW[r[3]]; h.append(tag);
+    tr.append(w, c, sv, h, breakdown(r));
+    body.append(tr);
+  }
+  document.getElementById("count").textContent =
+    hits.length ? `${fmt(Math.min(limit, hits.length))} of ${fmt(hits.length)} words, most common first`
+                : "No word or code starts with that. Try fewer letters.";
+  document.getElementById("more").hidden = hits.length <= limit;
+}
+
+q.addEventListener("input", () => { limit = 150; render(); });
+document.getElementById("more").addEventListener("click", () => { limit += 300; render(); });
+render();
+}).catch(() => {
+  document.getElementById("count").textContent = "The code list did not load. Reload the page to try again.";
+});
+</script>

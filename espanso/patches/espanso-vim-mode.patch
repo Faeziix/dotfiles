@@ -1,0 +1,729 @@
+diff --git a/espanso-engine/src/process/default.rs b/espanso-engine/src/process/default.rs
+index ade58115..87425839 100644
+--- a/espanso-engine/src/process/default.rs
++++ b/espanso-engine/src/process/default.rs
+@@ -39,7 +39,7 @@ use super::{
+     AltCodeSynthEnabledProvider, DisableOptions, EnabledStatusProvider, MatchFilter,
+     MatchInfoProvider, MatchProvider, MatchResolver, MatchSelector, Matcher,
+     MatcherMiddlewareConfigProvider, Middleware, ModifierStateProvider, Multiplexer,
+-    NotificationManager, PathProvider, Processor, Renderer, UndoEnabledProvider,
++    NotificationManager, PathProvider, Processor, Renderer, UndoEnabledProvider, VimWindowProvider,
+ };
+ use crate::{
+     event::{Event, EventType},
+@@ -80,6 +80,7 @@ impl<'a> DefaultProcessor<'a> {
+         match_resolver: &'a dyn MatchResolver,
+         notification_manager: &'a dyn NotificationManager,
+         alt_code_synth_enabled_provider: &'a dyn AltCodeSynthEnabledProvider,
++        vim_window_provider: &'a dyn VimWindowProvider,
+     ) -> Self {
+         Self {
+             event_queue: VecDeque::new(),
+@@ -94,6 +95,7 @@ impl<'a> DefaultProcessor<'a> {
+                     matchers,
+                     matcher_options_provider,
+                     modifier_state_provider,
++                    vim_window_provider,
+                 )),
+                 Box::new(MatchExecRequestMiddleware::new(match_resolver)),
+                 Box::new(SuppressMiddleware::new(enabled_status_provider)),
+diff --git a/espanso-engine/src/process/middleware/matcher.rs b/espanso-engine/src/process/middleware/matcher.rs
+index af4f1012..215d9a57 100644
+--- a/espanso-engine/src/process/middleware/matcher.rs
++++ b/espanso-engine/src/process/middleware/matcher.rs
+@@ -19,11 +19,13 @@
+ 
+ use log::trace;
+ use std::{
+-    cell::RefCell,
++    cell::{Cell, RefCell},
+     collections::{HashMap, VecDeque},
++    time::{Duration, Instant},
+ };
+ 
+ use super::super::Middleware;
++use super::vim_mode::{VimKey, VimMode};
+ use crate::event::{
+     input::{Key, Status},
+     internal::{DetectedMatch, MatchesDetectedEvent},
+@@ -69,6 +71,29 @@ pub struct ModifierState {
+     pub is_shift_down: bool,
+ }
+ 
++/// Local patch: tells which window has focus, for the vi mode guess.
++pub trait VimWindowProvider {
++    /// An id for the focused window when it belongs to an app that runs
++    /// vi-style editors (a terminal), None for any other app. Asked fresh.
++    fn focused_vim_window(&self) -> Option<String>;
++}
++
++/// Local patch: the vi mode guess (see vim_mode.rs), kept per window.
++struct VimTracker {
++    /// The vim window that had focus when last asked, None for other apps.
++    focused: RefCell<Option<String>>,
++    /// Windows whose guess is not insert mode. A window missing here is in
++    /// insert mode, so with no entries espanso behaves as without the patch.
++    modes: RefCell<HashMap<String, VimMode>>,
++    /// Set after a mouse click or a Super/Alt shortcut, which may move focus.
++    recheck: Cell<bool>,
++    last_check: Cell<Instant>,
++}
++
++/// Out of insert mode, ask for the focused window at least this often, in
++/// case focus moved without a click or shortcut (a window closed).
++const VIM_RECHECK_INTERVAL: Duration = Duration::from_secs(1);
++
+ pub struct MatcherMiddleware<'a, State> {
+     matchers: &'a [&'a dyn Matcher<'a, State>],
+ 
+@@ -77,6 +102,9 @@ pub struct MatcherMiddleware<'a, State> {
+     max_history_size: usize,
+ 
+     modifier_status_provider: &'a dyn ModifierStateProvider,
++
++    vim_window_provider: &'a dyn VimWindowProvider,
++    vim: VimTracker,
+ }
+ 
+ impl<'a, State> MatcherMiddleware<'a, State> {
+@@ -84,6 +112,7 @@ impl<'a, State> MatcherMiddleware<'a, State> {
+         matchers: &'a [&'a dyn Matcher<'a, State>],
+         options_provider: &'a dyn MatcherMiddlewareConfigProvider,
+         modifier_status_provider: &'a dyn ModifierStateProvider,
++        vim_window_provider: &'a dyn VimWindowProvider,
+     ) -> Self {
+         let max_history_size = options_provider.max_history_size();
+ 
+@@ -92,7 +121,112 @@ impl<'a, State> MatcherMiddleware<'a, State> {
+             matcher_states: RefCell::new(VecDeque::new()),
+             max_history_size,
+             modifier_status_provider,
++            vim_window_provider,
++            vim: VimTracker {
++                focused: RefCell::new(None),
++                modes: RefCell::new(HashMap::new()),
++                recheck: Cell::new(false),
++                last_check: Cell::new(Instant::now()),
++            },
++        }
++    }
++
++    fn current_vim_mode(&self) -> VimMode {
++        match &*self.vim.focused.borrow() {
++            Some(window) => self
++                .vim
++                .modes
++                .borrow()
++                .get(window)
++                .copied()
++                .unwrap_or(VimMode::Insert),
++            None => VimMode::Insert,
++        }
++    }
++
++    fn refresh_vim_focus(&self) {
++        let focused = self.vim_window_provider.focused_vim_window();
++        trace!("vim mode: focused vim window is {focused:?}");
++        *self.vim.focused.borrow_mut() = focused;
++        self.vim.last_check.set(Instant::now());
++        self.vim.recheck.set(false);
++    }
++
++    /// Local patch: follows the vi mode of the focused window. Returns true
++    /// when the event is a normal-mode key, which must not reach the matcher.
++    fn vim_mode_swallows(
++        &self,
++        event_type: &EventType,
++        matcher_states: &mut VecDeque<Vec<State>>,
++    ) -> bool {
++        let keyboard_event = match event_type {
++            EventType::Keyboard(keyboard_event) => keyboard_event,
++            EventType::Mouse(_) => {
++                self.vim.recheck.set(true);
++                return false;
++            }
++            _ => return false,
++        };
++
++        let modifiers = self.modifier_status_provider.get_modifier_state();
++        if modifiers.is_meta_down || modifiers.is_alt_down {
++            // Most likely a compositor shortcut that moves focus.
++            self.vim.recheck.set(true);
++            return false;
++        }
++
++        // Only ask for the focused window when some window is out of insert
++        // mode: otherwise the answer changes nothing.
++        if !self.vim.modes.borrow().is_empty() {
++            let stale = self.vim.last_check.get().elapsed() >= VIM_RECHECK_INTERVAL
++                && !self.current_vim_mode().is_insert();
++            if self.vim.recheck.get() || stale {
++                self.refresh_vim_focus();
++            }
++        } else {
++            self.vim.recheck.set(false);
++        }
++
++        let mode = self.current_vim_mode();
++        if mode.is_insert() {
++            if keyboard_event.key == Key::Escape && !modifiers.is_ctrl_down {
++                self.refresh_vim_focus();
++                if let Some(window) = self.vim.focused.borrow().clone() {
++                    trace!("vim mode: escape in {window}, now in normal mode");
++                    self.vim.modes.borrow_mut().insert(window, VimMode::Normal);
++                }
++            }
++            // Escape still clears the buffer below, as without the patch.
++            return false;
++        }
++
++        let key = match &keyboard_event.key {
++            Key::Escape => VimKey::Escape,
++            Key::Enter => VimKey::Enter,
++            _ => match keyboard_event.value.as_deref() {
++                Some(value) if !modifiers.is_ctrl_down => {
++                    let mut chars = value.chars();
++                    match (chars.next(), chars.next()) {
++                        (Some(c), None) if !c.is_control() => VimKey::Char(c),
++                        _ => VimKey::Other,
++                    }
++                }
++                _ => VimKey::Other,
++            },
++        };
++
++        let next = mode.next(key);
++        trace!("vim mode: {mode:?} + {key:?} -> {next:?}");
++        if let Some(window) = self.vim.focused.borrow().clone() {
++            if next.is_insert() {
++                self.vim.modes.borrow_mut().remove(&window);
++                // The key that entered insert mode is not text.
++                matcher_states.clear();
++            } else {
++                self.vim.modes.borrow_mut().insert(window, next);
++            }
+         }
++        true
+     }
+ }
+ 
+@@ -104,6 +238,12 @@ impl<State> Middleware for MatcherMiddleware<'_, State> {
+     fn next(&self, event: Event, _: &mut dyn FnMut(Event)) -> Event {
+         if is_event_of_interest(&event.etype) {
+             let mut matcher_states = self.matcher_states.borrow_mut();
++
++            // Local patch: keys pressed in vi normal mode are commands, not text.
++            if self.vim_mode_swallows(&event.etype, &mut matcher_states) {
++                return event;
++            }
++
+             let prev_states = if matcher_states.is_empty() {
+                 None
+             } else {
+@@ -267,3 +407,111 @@ fn should_skip_key_event_due_to_modifier_press(modifier_state: &ModifierState) -
+         unreachable!()
+     }
+ }
++
++#[cfg(test)]
++mod vim_tests {
++    use super::*;
++    use crate::event::input::{KeyboardEvent, Status};
++
++    /// Matches "ab" and "uab". Its state is the buffer it has seen.
++    struct BufferMatcher;
++    impl<'a> Matcher<'a, String> for BufferMatcher {
++        fn process(&'a self, prev: Option<&String>, event: &MatcherEvent) -> (String, Vec<MatchResult>) {
++            let mut buffer = prev.cloned().unwrap_or_default();
++            if let MatcherEvent::Key { chars: Some(c), .. } = event {
++                if c == " " {
++                    let results = if buffer == "ab" || buffer == "uab" {
++                        vec![MatchResult {
++                            id: 1,
++                            trigger: buffer.clone(),
++                            left_separator: None,
++                            right_separator: None,
++                            args: HashMap::new(),
++                        }]
++                    } else {
++                        vec![]
++                    };
++                    return (String::new(), results);
++                }
++                buffer.push_str(c);
++            }
++            (buffer, vec![])
++        }
++    }
++
++    struct Options;
++    impl MatcherMiddlewareConfigProvider for Options {
++        fn max_history_size(&self) -> usize {
++            30
++        }
++    }
++
++    struct NoModifiers;
++    impl ModifierStateProvider for NoModifiers {
++        fn get_modifier_state(&self) -> ModifierState {
++            ModifierState {
++                is_ctrl_down: false,
++                is_alt_down: false,
++                is_meta_down: false,
++                is_shift_down: false,
++            }
++        }
++    }
++
++    struct Window(Option<&'static str>);
++    impl VimWindowProvider for Window {
++        fn focused_vim_window(&self) -> Option<String> {
++            self.0.map(str::to_string)
++        }
++    }
++
++    fn key(key: Key, value: Option<&str>) -> Event {
++        Event {
++            source_id: 0,
++            etype: EventType::Keyboard(KeyboardEvent {
++                key,
++                value: value.map(str::to_string),
++                status: Status::Pressed,
++                variant: None,
++            }),
++        }
++    }
++
++    /// Types `keys` (\x1b is Esc) and returns the triggers that matched.
++    fn type_keys(window: Option<&'static str>, keys: &str) -> Vec<String> {
++        let matcher = BufferMatcher;
++        let matchers: [&dyn Matcher<String>; 1] = [&matcher];
++        let window = Window(window);
++        let middleware = MatcherMiddleware::new(&matchers, &Options, &NoModifiers, &window);
++        let mut triggers = vec![];
++        for c in keys.chars() {
++            let event = match c {
++                '\x1b' => key(Key::Escape, None),
++                ' ' => key(Key::Space, Some(" ")),
++                c => key(Key::Other(0), Some(&c.to_string())),
++            };
++            let out = middleware.next(event, &mut |_| {});
++            if let EventType::MatchesDetected(detected) = out.etype {
++                triggers.extend(detected.matches.into_iter().filter_map(|m| m.trigger));
++            }
++        }
++        triggers
++    }
++
++    #[test]
++    fn normal_mode_keys_do_not_match_in_a_vim_app() {
++        // u (undo) and a (append) are commands; only "b " is typed text.
++        assert!(type_keys(Some("kitty#1"), "x\x1bua ").is_empty());
++        assert!(type_keys(Some("kitty#1"), "x\x1buaab ").contains(&"ab".to_string()));
++    }
++
++    #[test]
++    fn other_apps_are_unchanged() {
++        assert_eq!(type_keys(None, "x\x1buab "), vec!["uab".to_string()]);
++    }
++
++    #[test]
++    fn insert_mode_in_a_vim_app_matches() {
++        assert_eq!(type_keys(Some("kitty#1"), "ab "), vec!["ab".to_string()]);
++    }
++}
+diff --git a/espanso-engine/src/process/middleware/mod.rs b/espanso-engine/src/process/middleware/mod.rs
+index f3fa4c40..f9f25e52 100644
+--- a/espanso-engine/src/process/middleware/mod.rs
++++ b/espanso-engine/src/process/middleware/mod.rs
+@@ -41,3 +41,4 @@ pub mod search;
+ pub mod stats;
+ pub mod suppress;
+ pub mod undo;
++pub mod vim_mode;
+diff --git a/espanso-engine/src/process/middleware/vim_mode.rs b/espanso-engine/src/process/middleware/vim_mode.rs
+new file mode 100644
+index 00000000..5f948594
+--- /dev/null
++++ b/espanso-engine/src/process/middleware/vim_mode.rs
+@@ -0,0 +1,237 @@
++/*
++ * This file is part of espanso.
++ *
++ * Copyright (C) 2019-2021 Federico Terzi
++ *
++ * espanso is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * espanso is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with espanso.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++//! Local patch: a guess at the vi mode of the focused app.
++//!
++//! In a terminal running a vi-style editor (Claude Code's vim mode, zsh vi
++//! mode, Neovim), keys pressed in normal mode are commands, not text. Espanso
++//! cannot see the editor's mode, so it follows the keys: Esc goes to normal
++//! mode, and the keys that start insert mode (i a o I A O s S C R, c plus a
++//! motion, c or s in visual mode) go back. While the guess is anything other
++//! than insert, the matcher ignores the keys.
++//!
++//! Esc only starts this when the focused app is one of the vim apps (kitty by
++//! default), so Esc in a browser or a dialog changes nothing.
++
++/// What the next key means.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum VimMode {
++    /// Typing text. Espanso matches as usual.
++    Insert,
++    Normal,
++    /// After d, c, y, > or <: waiting for the motion.
++    /// `insert_after` is true for c (change), which ends in insert mode.
++    Operator {
++        insert_after: bool,
++    },
++    /// After an operator and i or a: the next key names the text object.
++    TextObject {
++        insert_after: bool,
++    },
++    /// After f F t T r g: the next key is an argument, not a command.
++    /// `then` is where that key leads.
++    Argument {
++        then: AfterArgument,
++    },
++    Visual,
++    /// After i or a in visual mode: the next key names the text object.
++    VisualTextObject,
++    /// After / ? or : in normal mode: a search or command line, until Enter.
++    CommandLine,
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum AfterArgument {
++    Normal,
++    Visual,
++    /// The end of an operator's motion (df, ct, dgg).
++    OperatorDone {
++        insert_after: bool,
++    },
++}
++
++/// A key, as far as the vi mode guess is concerned.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum VimKey {
++    Escape,
++    Enter,
++    /// A key that types this character, with no Ctrl held.
++    Char(char),
++    /// Anything else: arrows, Backspace, Tab, Ctrl+key.
++    Other,
++}
++
++impl VimMode {
++    pub fn is_insert(self) -> bool {
++        self == VimMode::Insert
++    }
++
++    /// The mode after `key`. Escape in insert mode is handled by the caller,
++    /// which only lets it through when the focused app is a vim app.
++    pub fn next(self, key: VimKey) -> VimMode {
++        use VimMode::*;
++
++        if key == VimKey::Escape {
++            return Normal;
++        }
++
++        match self {
++            Insert => Insert,
++            Normal => match key {
++                VimKey::Char(c) => normal_char(c),
++                _ => Normal,
++            },
++            Operator { insert_after } => match key {
++                VimKey::Char('i' | 'a') => TextObject { insert_after },
++                VimKey::Char('f' | 'F' | 't' | 'T' | 'g') => Argument {
++                    then: AfterArgument::OperatorDone { insert_after },
++                },
++                // A count inside the operator (d2w). 0 is a motion.
++                VimKey::Char('1'..='9') => self,
++                // Enter is a motion in vim (d<Enter> deletes two lines).
++                _ => operator_done(insert_after),
++            },
++            TextObject { insert_after } => operator_done(insert_after),
++            Argument { then } => match then {
++                AfterArgument::Normal => Normal,
++                AfterArgument::Visual => Visual,
++                AfterArgument::OperatorDone { insert_after } => operator_done(insert_after),
++            },
++            Visual => match key {
++                VimKey::Char(c) => visual_char(c),
++                _ => Visual,
++            },
++            VisualTextObject => Visual,
++            CommandLine => match key {
++                VimKey::Enter => Normal,
++                _ => CommandLine,
++            },
++        }
++    }
++}
++
++fn operator_done(insert_after: bool) -> VimMode {
++    if insert_after {
++        VimMode::Insert
++    } else {
++        VimMode::Normal
++    }
++}
++
++fn normal_char(c: char) -> VimMode {
++    use VimMode::*;
++    match c {
++        'i' | 'a' | 'I' | 'A' | 'o' | 'O' | 's' | 'S' | 'C' | 'R' => Insert,
++        'c' => Operator { insert_after: true },
++        'd' | 'y' | '>' | '<' => Operator {
++            insert_after: false,
++        },
++        'f' | 'F' | 't' | 'T' | 'r' | 'g' => Argument {
++            then: AfterArgument::Normal,
++        },
++        'v' | 'V' => Visual,
++        '/' | '?' | ':' => CommandLine,
++        _ => Normal,
++    }
++}
++
++fn visual_char(c: char) -> VimMode {
++    use VimMode::*;
++    match c {
++        'c' | 's' | 'C' | 'S' | 'R' => Insert,
++        'i' | 'a' => VisualTextObject,
++        'f' | 'F' | 't' | 'T' | 'g' => Argument {
++            then: AfterArgument::Visual,
++        },
++        'r' => Argument {
++            then: AfterArgument::Normal,
++        },
++        'd' | 'x' | 'y' | 'p' | 'P' | '~' | 'u' | 'U' | '>' | '<' | 'J' | 'D' | 'X' | 'Y' | 'v'
++        | 'V' => Normal,
++        _ => Visual,
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn run(start: VimMode, keys: &str) -> VimMode {
++        keys.chars().fold(start, |mode, c| {
++            let key = match c {
++                '\x1b' => VimKey::Escape,
++                '\n' => VimKey::Enter,
++                c => VimKey::Char(c),
++            };
++            mode.next(key)
++        })
++    }
++
++    fn after_esc(keys: &str) -> VimMode {
++        run(VimMode::Insert.next(VimKey::Escape), keys)
++    }
++
++    #[test]
++    fn insert_ignores_everything_but_escape() {
++        assert_eq!(run(VimMode::Insert, "dciwu/\n"), VimMode::Insert);
++        assert_eq!(run(VimMode::Insert, "abc\x1b"), VimMode::Normal);
++    }
++
++    #[test]
++    fn undo_then_append() {
++        // The reported case: Esc, u, a, then typing.
++        assert_eq!(after_esc("u"), VimMode::Normal);
++        assert_eq!(after_esc("ua"), VimMode::Insert);
++    }
++
++    #[test]
++    fn insert_entry_keys() {
++        for k in [
++            "i", "a", "I", "A", "o", "O", "s", "S", "C", "R", "cw", "cc", "ciw", "ca\"", "c$",
++            "ct.", "c2w", "vc", "vs", "viwc", "Vc",
++        ] {
++            assert_eq!(after_esc(k), VimMode::Insert, "{k}");
++        }
++    }
++
++    #[test]
++    fn commands_stay_out_of_insert() {
++        for k in [
++            "u", "x", "dd", "diw", "da(", "dw", "d2w", "dgg", "dfa", "dta", "yy", "yiw", "p", "P",
++            "J", ".", "fa", "Fi", "ta", "Ti", "ra", "gg", "G", "w", "b", "e", "$", "0", "^", "2j",
++            ">>", "<<", "/ia\n", "viw", "vaw", "vd", "vy", "vu", "vra", "vfa", "v\x1b",
++        ] {
++            assert!(!after_esc(k).is_insert(), "{k} should not be insert");
++        }
++    }
++
++    #[test]
++    fn enter_keeps_normal_mode() {
++        // Claude Code and zsh-vi-mode keep the mode after a submit.
++        assert_eq!(after_esc("\n"), VimMode::Normal);
++        assert_eq!(after_esc("\nua"), VimMode::Insert);
++    }
++
++    #[test]
++    fn escape_cancels_pending_states() {
++        for k in ["d", "c", "ci", "f", "v", "vi", "/"] {
++            assert_eq!(after_esc(&format!("{k}\x1b")), VimMode::Normal, "{k}");
++        }
++    }
++}
+diff --git a/espanso-engine/src/process/mod.rs b/espanso-engine/src/process/mod.rs
+index 272f4630..8bedb0ea 100644
+--- a/espanso-engine/src/process/mod.rs
++++ b/espanso-engine/src/process/mod.rs
+@@ -42,7 +42,7 @@ pub use middleware::match_exec::MatchResolver;
+ pub use middleware::match_select::{MatchFilter, MatchSelector};
+ pub use middleware::matcher::{
+     MatchResult, Matcher, MatcherEvent, MatcherMiddlewareConfigProvider, ModifierState,
+-    ModifierStateProvider,
++    ModifierStateProvider, VimWindowProvider,
+ };
+ pub use middleware::multiplex::Multiplexer;
+ pub use middleware::notification::NotificationManager;
+@@ -74,6 +74,7 @@ pub fn default<'a, MatcherState>(
+     match_resolver: &'a dyn MatchResolver,
+     notification_manager: &'a dyn NotificationManager,
+     alt_code_synth_enabled_provider: &'a dyn AltCodeSynthEnabledProvider,
++    vim_window_provider: &'a dyn VimWindowProvider,
+ ) -> impl Processor + 'a {
+     default::DefaultProcessor::new(
+         matchers,
+@@ -95,5 +96,6 @@ pub fn default<'a, MatcherState>(
+         match_resolver,
+         notification_manager,
+         alt_code_synth_enabled_provider,
++        vim_window_provider,
+     )
+ }
+diff --git a/espanso/src/cli/worker/engine/mod.rs b/espanso/src/cli/worker/engine/mod.rs
+index 5ffe4a01..34d8ac62 100644
+--- a/espanso/src/cli/worker/engine/mod.rs
++++ b/espanso/src/cli/worker/engine/mod.rs
+@@ -76,6 +76,7 @@ pub mod dispatch;
+ pub mod funnel;
+ mod keyboard_layout_util;
+ pub mod process;
++mod vim_window;
+ 
+ #[allow(clippy::too_many_arguments)]
+ pub fn initialize_and_spawn(
+@@ -235,6 +236,8 @@ pub fn initialize_and_spawn(
+ 
+             let notification_manager = NotificationManager::new(&*ui_remote, default_config);
+ 
++            let vim_window_adapter = vim_window::VimWindowAdapter::new(&*app_info_provider);
++
+             let mut processor = espanso_engine::process::default(
+                 &matchers,
+                 &config_manager,
+@@ -255,6 +258,7 @@ pub fn initialize_and_spawn(
+                 &combined_match_cache,
+                 &notification_manager,
+                 &config_manager,
++                &vim_window_adapter,
+             );
+ 
+             let event_injector = EventInjectorAdapter::new(&*injector, &config_manager);
+diff --git a/espanso/src/cli/worker/engine/vim_window.rs b/espanso/src/cli/worker/engine/vim_window.rs
+new file mode 100644
+index 00000000..695b3dc7
+--- /dev/null
++++ b/espanso/src/cli/worker/engine/vim_window.rs
+@@ -0,0 +1,80 @@
++/*
++ * This file is part of espanso.
++ *
++ * Copyright (C) 2019-2021 Federico Terzi
++ *
++ * espanso is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * espanso is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with espanso.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++//! Local patch: which window has focus, for the vi mode guess in the matcher.
++
++use std::process::Command;
++
++use espanso_info::AppInfoProvider;
++
++/// Apps whose windows run vi-style editors, when ESPANSO_VIM_APPS (a comma
++/// separated list of app ids or window classes) is not set.
++const DEFAULT_VIM_APPS: &[&str] = &["kitty"];
++
++pub struct VimWindowAdapter<'a> {
++    app_info_provider: &'a dyn AppInfoProvider,
++    apps: Vec<String>,
++}
++
++impl<'a> VimWindowAdapter<'a> {
++    pub fn new(app_info_provider: &'a dyn AppInfoProvider) -> Self {
++        let apps = match std::env::var("ESPANSO_VIM_APPS") {
++            Ok(list) => list
++                .split(',')
++                .map(|app| app.trim().to_lowercase())
++                .filter(|app| !app.is_empty())
++                .collect(),
++            Err(_) => DEFAULT_VIM_APPS.iter().map(|app| app.to_string()).collect(),
++        };
++        Self {
++            app_info_provider,
++            apps,
++        }
++    }
++
++    fn is_vim_app(&self, app: &str) -> bool {
++        let app = app.to_lowercase();
++        self.apps.iter().any(|candidate| *candidate == app)
++    }
++}
++
++impl espanso_engine::process::VimWindowProvider for VimWindowAdapter<'_> {
++    fn focused_vim_window(&self) -> Option<String> {
++        // On niri the window id tells two terminal windows apart, so each keeps
++        // its own mode.
++        if let Ok(output) = Command::new("niri")
++            .args(["msg", "-j", "focused-window"])
++            .output()
++        {
++            if output.status.success() {
++                if let Ok(window) = serde_json::from_slice::<serde_json::Value>(&output.stdout) {
++                    let app_id = window.get("app_id").and_then(|value| value.as_str())?;
++                    if !self.is_vim_app(app_id) {
++                        return None;
++                    }
++                    let id = window.get("id").and_then(serde_json::Value::as_u64)?;
++                    return Some(format!("{app_id}#{id}"));
++                }
++            }
++        }
++
++        let class = self.app_info_provider.get_info().class?;
++        self.is_vim_app(&class).then_some(class)
++    }
++}

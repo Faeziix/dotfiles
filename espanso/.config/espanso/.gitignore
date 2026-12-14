@@ -1,0 +1,22 @@
+# Built from your own typing or by the build scripts: never committed.
+# Rebuild: theory/.venv/bin/python -I theory/harvest.py, then python3 build_gregg.py.
+dictionary.json
+match/shorthand.yml
+theory/my-words.json
+theory/typed-tokens.json
+theory/usage-codes.json
+theory/hand-codes.json
+theory/rule-codes.json
+practice/data.json
+
+# Local only
+theory/.venv/
+backups/
+__pycache__/
+*.bak*
+*.part
+theory/final-codes.json
+theory/grammar-report.txt
+
+# Not part of the shorthand
+Z-Library-*.tar.gz

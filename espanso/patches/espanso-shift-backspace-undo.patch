@@ -1,0 +1,79 @@
+diff --git a/espanso-engine/src/process/middleware/delay_modifiers.rs b/espanso-engine/src/process/middleware/delay_modifiers.rs
+index e3de464..94f1bf6 100644
+--- a/espanso-engine/src/process/middleware/delay_modifiers.rs
++++ b/espanso-engine/src/process/middleware/delay_modifiers.rs
+@@ -63,7 +63,9 @@ impl Middleware for DelayForModifierReleaseMiddleware<'_> {
+                 // TODO: here we might show a popup window to tell the users to release those keys
+ 
+                 trace!("delaying injection event as some modifiers are pressed");
+-                std::thread::sleep(Duration::from_millis(100));
++                // Local patch: was 100 ms, which made capitalised codes and
++                // Shift+Backspace undo feel laggy.
++                std::thread::sleep(Duration::from_millis(5));
+             }
+         }
+ 
+diff --git a/espanso-engine/src/process/middleware/undo.rs b/espanso-engine/src/process/middleware/undo.rs
+index b552879..027d1e3 100644
+--- a/espanso-engine/src/process/middleware/undo.rs
++++ b/espanso-engine/src/process/middleware/undo.rs
+@@ -17,7 +17,7 @@
+  * along with espanso.  If not, see <https://www.gnu.org/licenses/>.
+  */
+ 
+-use std::cell::RefCell;
++use std::cell::{Cell, RefCell};
+ 
+ use super::super::Middleware;
+ use crate::event::{
+@@ -33,6 +33,8 @@ pub trait UndoEnabledProvider {
+ pub struct UndoMiddleware<'a> {
+     undo_enabled_provider: &'a dyn UndoEnabledProvider,
+     record: RefCell<Option<InjectionRecord>>,
++    // Local patch: only Shift+Backspace undoes an expansion, so track Shift.
++    shift_down: Cell<bool>,
+ }
+ 
+ impl<'a> UndoMiddleware<'a> {
+@@ -40,6 +42,7 @@ impl<'a> UndoMiddleware<'a> {
+         Self {
+             undo_enabled_provider,
+             record: RefCell::new(None),
++            shift_down: Cell::new(false),
+         }
+     }
+ }
+@@ -68,8 +71,16 @@ impl Middleware for UndoMiddleware<'_> {
+                 }
+             }
+         } else if let EventType::Keyboard(m_event) = &event.etype {
++            // Local patch: plain Backspace only deletes. Shift+Backspace right
++            // after an expansion turns it back into the code that was typed.
++            if m_event.key == Key::Shift {
++                self.shift_down.set(m_event.status == Status::Pressed);
++                // Pressing Shift must not cancel the pending undo.
++                return event;
++            }
++
+             if m_event.status == Status::Pressed {
+-                if m_event.key == Key::Backspace {
++                if m_event.key == Key::Backspace && self.shift_down.get() {
+                     if let Some(record) = (*record).take() {
+                         if let (Some(trigger), Some(injected_text), Some(match_id)) =
+                             (record.trigger, record.injected_text, record.match_id)
+diff --git a/espanso/src/cli/worker/config.rs b/espanso/src/cli/worker/config.rs
+index b3a424c..bb5a269 100644
+--- a/espanso/src/cli/worker/config.rs
++++ b/espanso/src/cli/worker/config.rs
+@@ -177,9 +177,8 @@ impl espanso_engine::process::MatcherMiddlewareConfigProvider for ConfigManager<
+ impl espanso_engine::process::UndoEnabledProvider for ConfigManager<'_> {
+     fn is_undo_enabled(&self) -> bool {
+         // Disable undo_backspace on Wayland for now as it's not stable
+-        if cfg!(feature = "wayland") {
+-            return false;
+-        }
++        // Local patch: upstream turns undo off on Wayland. Here it is only
++        // triggered by Shift+Backspace (see undo.rs), so allow it.
+ 
+         // Because we cannot filter out espanso-generated events when using the X11 record injection
+         // method, we need to disable undo_backspace to avoid looping (espanso picks up its own

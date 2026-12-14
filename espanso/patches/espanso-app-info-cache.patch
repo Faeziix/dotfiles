@@ -1,0 +1,16 @@
+diff --git a/espanso/src/cli/worker/engine/mod.rs b/espanso/src/cli/worker/engine/mod.rs
+index ab4c75a..5ffe4a0 100644
+--- a/espanso/src/cli/worker/engine/mod.rs
++++ b/espanso/src/cli/worker/engine/mod.rs
+@@ -102,7 +102,10 @@ pub fn initialize_and_spawn(
+             // TODO: read interval from configs?
+             let cached_app_info_provider = caches::app_info_provider::CachedAppInfoProvider::from(
+                 &*app_info_provider,
+-                std::time::Duration::from_millis(400),
++                // Local patch: was 400 ms. Each refresh runs `niri msg` and blocks
++                // the engine for several ms, delaying the expansion that follows.
++                // Only app-specific configs need this, and there are none here.
++                std::time::Duration::from_secs(10),
+             );
+             let config_manager = super::config::ConfigManager::new(
+                 &*config_store,

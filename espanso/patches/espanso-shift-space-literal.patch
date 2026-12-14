@@ -1,0 +1,60 @@
+diff --git a/espanso-engine/src/process/middleware/matcher.rs b/espanso-engine/src/process/middleware/matcher.rs
+index 5e993ef5..af4f1012 100644
+--- a/espanso-engine/src/process/middleware/matcher.rs
++++ b/espanso-engine/src/process/middleware/matcher.rs
+@@ -66,6 +66,7 @@ pub struct ModifierState {
+     pub is_ctrl_down: bool,
+     pub is_alt_down: bool,
+     pub is_meta_down: bool,
++    pub is_shift_down: bool,
+ }
+ 
+ pub struct MatcherMiddleware<'a, State> {
+@@ -124,6 +125,16 @@ impl<State> Middleware for MatcherMiddleware<'_, State> {
+                     return event;
+                 }
+ 
++                // Local patch: Shift+Space types a space that never expands what
++                // came before it. The buffer starts fresh, as after an arrow key.
++                if keyboard_event.key == Key::Space
++                    && self.modifier_status_provider.get_modifier_state().is_shift_down
++                {
++                    trace!("shift+space detected, clearing matching state without matching");
++                    matcher_states.clear();
++                    return event;
++                }
++
+                 // We need to filter out some keyboard events if they are generated
+                 // while some modifier keys are pressed, otherwise we could have
+                 // wrong matches being detected.
+diff --git a/espanso/src/cli/worker/engine/funnel/modifier.rs b/espanso/src/cli/worker/engine/funnel/modifier.rs
+index 62424846..1a72be89 100644
+--- a/espanso/src/cli/worker/engine/funnel/modifier.rs
++++ b/espanso/src/cli/worker/engine/funnel/modifier.rs
+@@ -154,6 +154,7 @@ impl espanso_engine::process::ModifierStateProvider for ModifierStateStore {
+         let mut is_ctrl_down = false;
+         let mut is_alt_down = false;
+         let mut is_meta_down = false;
++        let mut is_shift_down = false;
+ 
+         for (modifier, status) in &mut state.modifiers {
+             if status.is_outdated() {
+@@ -172,7 +173,9 @@ impl espanso_engine::process::ModifierStateProvider for ModifierStateStore {
+                     Modifier::Meta => {
+                         is_meta_down = true;
+                     }
+-                    Modifier::Shift => {}
++                    Modifier::Shift => {
++                        is_shift_down = true;
++                    }
+                 }
+             }
+         }
+@@ -181,6 +184,7 @@ impl espanso_engine::process::ModifierStateProvider for ModifierStateStore {
+             is_ctrl_down,
+             is_alt_down,
+             is_meta_down,
++            is_shift_down,
+         }
+     }
+ }

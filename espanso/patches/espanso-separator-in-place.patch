@@ -1,0 +1,154 @@
+diff --git a/espanso-engine/src/event/effect.rs b/espanso-engine/src/event/effect.rs
+index 8dfe19f..fa3a72b 100644
+--- a/espanso-engine/src/event/effect.rs
++++ b/espanso-engine/src/event/effect.rs
+@@ -23,6 +23,7 @@ use super::input::Key;
+ pub struct TriggerCompensationEvent {
+     pub trigger: String,
+     pub left_separator: Option<String>,
++    pub right_separator: Option<String>,
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq)]
+diff --git a/espanso-engine/src/event/internal.rs b/espanso-engine/src/event/internal.rs
+index b379035..57fc67b 100644
+--- a/espanso-engine/src/event/internal.rs
++++ b/espanso-engine/src/event/internal.rs
+@@ -78,6 +78,9 @@ pub struct RenderedEvent {
+     pub match_id: i32,
+     pub body: String,
+     pub format: TextFormat,
++    // The separator that fired a word match. It is left in place on screen
++    // (never deleted and retyped), so the body does not contain it.
++    pub right_separator: Option<String>,
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq)]
+diff --git a/espanso-engine/src/process/middleware/action.rs b/espanso-engine/src/process/middleware/action.rs
+index 230e7c0..8f6ed44 100644
+--- a/espanso-engine/src/process/middleware/action.rs
++++ b/espanso-engine/src/process/middleware/action.rs
+@@ -123,10 +123,23 @@ impl Middleware for ActionMiddleware<'_> {
+                     backspace_count -= left_separator.chars().count();
+                 }
+ 
++                // The right separator also stays where it is: move the cursor
++                // before it and delete only the trigger. Retyping it would mean
++                // waiting for the user to release that key, and any key typed
++                // during the wait landed before it ("after ." instead of "after.").
++                let right_len = m_event
++                    .right_separator
++                    .as_ref()
++                    .map_or(0, |s| s.chars().count());
++                backspace_count -= right_len;
++
+                 Event::caused_by(
+                     event.source_id,
+                     EventType::KeySequenceInject(KeySequenceInjectRequest {
+-                        keys: (0..backspace_count).map(|_| Key::Backspace).collect(),
++                        keys: (0..right_len)
++                            .map(|_| Key::ArrowLeft)
++                            .chain((0..backspace_count).map(|_| Key::Backspace))
++                            .collect(),
+                     }),
+                 )
+             }
+diff --git a/espanso-engine/src/process/middleware/cause.rs b/espanso-engine/src/process/middleware/cause.rs
+index f28fdca..dc75c05 100644
+--- a/espanso-engine/src/process/middleware/cause.rs
++++ b/espanso-engine/src/process/middleware/cause.rs
+@@ -53,6 +53,7 @@ impl Middleware for CauseCompensateMiddleware {
+                     EventType::TriggerCompensation(TriggerCompensationEvent {
+                         trigger: trigger.clone(),
+                         left_separator: m_event.chosen.left_separator.clone(),
++                        right_separator: m_event.chosen.right_separator.clone(),
+                     }),
+                 );
+             }
+diff --git a/espanso-engine/src/process/middleware/cursor_hint.rs b/espanso-engine/src/process/middleware/cursor_hint.rs
+index b548c27..7367472 100644
+--- a/espanso-engine/src/process/middleware/cursor_hint.rs
++++ b/espanso-engine/src/process/middleware/cursor_hint.rs
+@@ -19,7 +19,10 @@
+ 
+ use super::super::Middleware;
+ use crate::event::{
+-    effect::CursorHintCompensationEvent, internal::RenderedEvent, Event, EventType,
++    effect::{CursorHintCompensationEvent, KeySequenceInjectRequest},
++    input::Key,
++    internal::RenderedEvent,
++    Event, EventType,
+ };
+ use unicode_segmentation::UnicodeSegmentation;
+ 
+@@ -47,6 +50,13 @@ impl Middleware for CursorHintMiddleware {
+                         cursor_hint_back_count,
+                     }),
+                 ));
++            } else if let Some(right_separator) = &m_event.right_separator {
++                dispatch(Event::caused_by(
++                    event.source_id,
++                    EventType::KeySequenceInject(KeySequenceInjectRequest {
++                        keys: right_separator.chars().map(|_| Key::ArrowRight).collect(),
++                    }),
++                ));
+             }
+ 
+             // Alter the rendered event to remove the cursor hint from the body
+diff --git a/espanso-engine/src/process/middleware/render.rs b/espanso-engine/src/process/middleware/render.rs
+index d053c5a..84ba2f8 100644
+--- a/espanso-engine/src/process/middleware/render.rs
++++ b/espanso-engine/src/process/middleware/render.rs
+@@ -70,18 +70,13 @@ impl Middleware for RenderMiddleware<'_> {
+                 m_event.trigger_args,
+             ) {
+                 Ok(body) => {
+-                    let body = if let Some(right_separator) = m_event.right_separator {
+-                        format!("{body}{right_separator}")
+-                    } else {
+-                        body
+-                    };
+-
+                     return Event::caused_by(
+                         event.source_id,
+                         EventType::Rendered(RenderedEvent {
+                             match_id: m_event.match_id,
+                             body,
+                             format: m_event.format,
++                            right_separator: m_event.right_separator,
+                         }),
+                     );
+                 }
+diff --git a/espanso-engine/src/process/middleware/undo.rs b/espanso-engine/src/process/middleware/undo.rs
+index b552879..e6a5e2c 100644
+--- a/espanso-engine/src/process/middleware/undo.rs
++++ b/espanso-engine/src/process/middleware/undo.rs
+@@ -53,16 +53,26 @@ impl Middleware for UndoMiddleware<'_> {
+         let mut record = self.record.borrow_mut();
+ 
+         if let EventType::TriggerCompensation(m_event) = &event.etype {
++            let trigger = m_event
++                .left_separator
++                .as_deref()
++                .and_then(|left| m_event.trigger.strip_prefix(left))
++                .unwrap_or(&m_event.trigger)
++                .to_string();
+             *record = Some(InjectionRecord {
+                 id: Some(event.source_id),
+-                trigger: Some(m_event.trigger.clone()),
++                trigger: Some(trigger),
+                 ..Default::default()
+             });
+         } else if let EventType::Rendered(m_event) = &event.etype {
+             if m_event.format == TextFormat::Plain {
+                 if let Some(record) = &mut *record {
+                     if record.id == Some(event.source_id) {
+-                        record.injected_text = Some(m_event.body.clone());
++                        record.injected_text = Some(format!(
++                            "{}{}",
++                            m_event.body,
++                            m_event.right_separator.as_deref().unwrap_or("")
++                        ));
+                         record.match_id = Some(m_event.match_id);
+                     }
+                 }

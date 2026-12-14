@@ -1,0 +1,22 @@
+diff --git a/espanso-engine/src/process/middleware/matcher.rs b/espanso-engine/src/process/middleware/matcher.rs
+index ebe4592..5e993ef 100644
+--- a/espanso-engine/src/process/middleware/matcher.rs
++++ b/espanso-engine/src/process/middleware/matcher.rs
+@@ -112,8 +112,15 @@ impl<State> Middleware for MatcherMiddleware<'_, State> {
+             if let EventType::Keyboard(keyboard_event) = &event.etype {
+                 // Backspace handling
+                 if keyboard_event.key == Key::Backspace {
+-                    trace!("popping the last matcher state");
+-                    matcher_states.pop_back();
++                    // Ctrl+Backspace deletes a whole word, not one char: the
++                    // buffer no longer matches the text, so start fresh.
++                    if self.modifier_status_provider.get_modifier_state().is_ctrl_down {
++                        trace!("ctrl+backspace detected, clearing matching state");
++                        matcher_states.clear();
++                    } else {
++                        trace!("popping the last matcher state");
++                        matcher_states.pop_back();
++                    }
+                     return event;
+                 }
+ 

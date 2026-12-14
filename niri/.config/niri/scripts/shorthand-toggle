@@ -1,0 +1,14 @@
+#!/bin/sh
+# Turn the shorthand (espanso expansions) off and on. Bound to Mod+Shift+S.
+# While it is off a flag file exists, so switching keyboard layout
+# (alt-shift-layout) does not turn it back on. The flag is gone after a reboot.
+flag="${XDG_RUNTIME_DIR:-/tmp}/shorthand-off"
+if [ -e "$flag" ]; then
+    rm -f "$flag"
+    # Back on, unless you are on the Persian layout (espanso stays paused there).
+    idx=$(niri msg -j keyboard-layouts 2>/dev/null | sed -n 's/.*"current_idx":\([0-9]*\).*/\1/p')
+    [ "${idx:-0}" = 0 ] && espanso cmd enable >/dev/null 2>&1
+else
+    : > "$flag"
+    espanso cmd disable >/dev/null 2>&1
+fi

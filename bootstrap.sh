@@ -116,6 +116,8 @@ step_links() {
   seed_niri_host_files
   link_whole_dir "$REPO_DIR/niri/.config/niri" "$HOME/.config/niri"
   link_whole_dir "$REPO_DIR/dms/.config/dms" "$HOME/.config/dms"
+  # Whole directory too: build_gregg.py rewrites dictionary.json and match/ in place.
+  link_whole_dir "$REPO_DIR/espanso/.config/espanso" "$HOME/.config/espanso"
   link_path "$HOME/.config/dms" "$HOME/.config/DankMaterialShell"
   link_children "$REPO_DIR/configs/.config" "$HOME/.config"
   link_path "$REPO_DIR/kitty/.config/kitty" "$HOME/.config/kitty"
