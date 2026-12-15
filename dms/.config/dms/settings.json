@@ -291,8 +291,9 @@
           "id": "systemTray",
           "enabled": true,
           "trayUseInlineExpansion": true,
-          "trayMaxVisibleItems": 3,
-          "trayIconSpacing": 0
+          "trayMaxVisibleItems": 10,
+          "trayIconSpacing": 0,
+          "trayAutoOverflow": true
         },
         {
           "id": "dankKDEConnect",
@@ -301,6 +302,14 @@
         {
           "id": "wallpaperBingWidget",
           "enabled": true
+        },
+        {
+          "id": "diskUsage",
+          "enabled": true,
+          "mountPath": "/",
+          "diskUsageMode": 3,
+          "overflowPriority": 0,
+          "overflowMode": "section"
         },
         {
           "id": "cpuTemp",
@@ -335,6 +344,11 @@
           "showDoNotDisturbIcon": false,
           "showIdleInhibitorIcon": false,
           "showAudioIcon": true
+        },
+        {
+          "id": "systemUpdate",
+          "enabled": true,
+          "hideWhenIdle": true
         }
       ],
       "spacing": 4,
@@ -959,5 +973,6 @@
     }
   ],
   "density": "compact",
-  "interfaceStyle": "expressive"
+  "interfaceStyle": "expressive",
+  "systemTrayIconTintMode": "none"
 }
