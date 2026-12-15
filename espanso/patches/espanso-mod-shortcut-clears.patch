@@ -1,0 +1,67 @@
+diff --git a/espanso-engine/src/process/middleware/matcher.rs b/espanso-engine/src/process/middleware/matcher.rs
+index 215d9a57..60c43cd4 100644
+--- a/espanso-engine/src/process/middleware/matcher.rs
++++ b/espanso-engine/src/process/middleware/matcher.rs
+@@ -279,10 +279,15 @@ impl<State> Middleware for MatcherMiddleware<'_, State> {
+                 // while some modifier keys are pressed, otherwise we could have
+                 // wrong matches being detected.
+                 // See: https://github.com/espanso/espanso/issues/725
++                //
++                // Local patch: such a key is a shortcut (Mod+2 moves to another
++                // workspace in niri), so the word typed before it is over: clear
++                // the buffer, or "ab", Mod+2, "c " would still match "abc".
+                 if should_skip_key_event_due_to_modifier_press(
+                     &self.modifier_status_provider.get_modifier_state(),
+                 ) {
+-                    trace!("skipping keyboard event because incompatible modifiers are pressed");
++                    trace!("modifier shortcut detected, clearing matching state");
++                    matcher_states.clear();
+                     return event;
+                 }
+             }
+@@ -458,6 +463,19 @@ mod vim_tests {
+         }
+     }
+ 
++    /// Super (niri's Mod) held down while the flag is set.
++    struct Meta(Cell<bool>);
++    impl ModifierStateProvider for Meta {
++        fn get_modifier_state(&self) -> ModifierState {
++            ModifierState {
++                is_ctrl_down: false,
++                is_alt_down: false,
++                is_meta_down: self.0.get(),
++                is_shift_down: false,
++            }
++        }
++    }
++
+     struct Window(Option<&'static str>);
+     impl VimWindowProvider for Window {
+         fn focused_vim_window(&self) -> Option<String> {
+@@ -498,6 +516,25 @@ mod vim_tests {
+         triggers
+     }
+ 
++    #[test]
++    fn a_mod_shortcut_ends_the_word() {
++        // "u", then Mod+a (a niri shortcut), then "ab ": "ab" matches, never "uab".
++        let matcher = BufferMatcher;
++        let matchers: [&dyn Matcher<String>; 1] = [&matcher];
++        let meta = Meta(Cell::new(false));
++        let window = Window(None);
++        let middleware = MatcherMiddleware::new(&matchers, &Options, &meta, &window);
++        let mut triggers = vec![];
++        for (c, held) in [("u", false), ("a", true), ("a", false), ("b", false), (" ", false)] {
++            meta.0.set(held);
++            let k = if c == " " { key(Key::Space, Some(" ")) } else { key(Key::Other(0), Some(c)) };
++            if let EventType::MatchesDetected(d) = middleware.next(k, &mut |_| {}).etype {
++                triggers.extend(d.matches.into_iter().filter_map(|m| m.trigger));
++            }
++        }
++        assert_eq!(triggers, vec!["ab".to_string()]);
++    }
++
+     #[test]
+     fn normal_mode_keys_do_not_match_in_a_vim_app() {
+         // u (undo) and a (append) are commands; only "b " is typed text.
