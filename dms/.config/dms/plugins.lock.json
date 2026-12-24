@@ -31,11 +31,11 @@
     },
     "wallpaperBing": {
       "repo": "https://github.com/max72bra/DankPluginBingWallpaper",
-      "commit": "a0b962af5029dfeee1c7b2ffbdbef822c6f46bc0"
+      "commit": "60987d1ba7d205ec8d69ea437b0045a40c7cd673"
     },
     "wallpaperBingWidget": {
       "repo": "https://github.com/max72bra/DankPluginBingWallpaperWidget",
-      "commit": "855d266ab8c4a74a3f80ddee9298c63b17d280ad"
+      "commit": "4f1b68b067e86173ae03bffff66d0ceea26f4a82"
     }
   }
 }

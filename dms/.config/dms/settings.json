@@ -154,7 +154,7 @@
   "appIdSubstitutions": [],
   "centeringMode": "geometric",
   "spotlightSectionViewModes": {
-    "apps": "list",
+    "apps": "grid",
     "settings": "list"
   },
   "appDrawerSectionViewModes": {
@@ -264,15 +264,21 @@
         },
         {
           "id": "music",
-          "enabled": false,
-          "mediaSize": 1
+          "enabled": true,
+          "mediaSize": 1,
+          "mediaStyle": "controls",
+          "mediaSmoothLyrics": true,
+          "audioScrollMode": "volume",
+          "mediaAdaptiveWidthEnabled": true,
+          "overflowMode": "section"
         },
         {
           "id": "focusedWindow",
-          "enabled": true,
-          "focusedWindowCompactMode": true,
+          "enabled": false,
           "focusedWindowShowIcon": true,
-          "focusedWindowSize": 1
+          "focusedWindowSize": 0,
+          "overflowMode": "section",
+          "focusedWindowShowAppName": false
         }
       ],
       "centerWidgets": [
@@ -288,45 +294,74 @@
       ],
       "rightWidgets": [
         {
-          "id": "systemTray",
-          "enabled": true,
-          "trayUseInlineExpansion": true,
-          "trayMaxVisibleItems": 10,
-          "trayIconSpacing": 0,
-          "trayAutoOverflow": true
-        },
-        {
-          "id": "dankKDEConnect",
-          "enabled": true
-        },
-        {
           "id": "wallpaperBingWidget",
           "enabled": true
         },
         {
-          "id": "diskUsage",
+          "id": "systemTray",
           "enabled": true,
-          "mountPath": "/",
-          "diskUsageMode": 3,
+          "trayUseInlineExpansion": true,
+          "trayMaxVisibleItems": 13,
+          "trayIconSpacing": 0,
+          "trayAutoOverflow": true
+        },
+        {
+          "id": "sysmon",
+          "enabled": true,
           "overflowPriority": 0,
-          "overflowMode": "section"
+          "overflowMode": "section",
+          "popout": "processes",
+          "metrics": [
+            {
+              "device": "disk",
+              "vals": [
+                "space"
+              ],
+              "mount": "/",
+              "diskMode": 3
+            }
+          ],
+          "label": "both"
         },
         {
-          "id": "cpuTemp",
+          "id": "sysmon",
           "enabled": true,
-          "minimumWidth": true
+          "popout": "processes",
+          "metrics": [
+            {
+              "device": "cpu",
+              "vals": [
+                "temp"
+              ]
+            }
+          ]
         },
         {
-          "id": "cpuUsage",
+          "id": "sysmon",
           "enabled": true,
-          "minimumWidth": true
+          "popout": "processes",
+          "metrics": [
+            {
+              "device": "cpu",
+              "vals": [
+                "usage"
+              ]
+            }
+          ]
         },
         {
-          "id": "memUsage",
+          "id": "sysmon",
           "enabled": true,
-          "minimumWidth": true,
-          "showSwap": false,
-          "showInGb": true
+          "popout": "processes",
+          "metrics": [
+            {
+              "device": "memory",
+              "vals": [
+                "used"
+              ],
+              "percent": false
+            }
+          ]
         },
         {
           "id": "controlCenterButton",
@@ -397,7 +432,7 @@
       "islandHomeLayout": [
         {
           "id": "media",
-          "enabled": true
+          "enabled": false
         },
         {
           "id": "clock",
@@ -433,6 +468,10 @@
         },
         {
           "id": "tray",
+          "enabled": false
+        },
+        {
+          "id": "keyboardLayout",
           "enabled": false
         }
       ],
@@ -476,7 +515,10 @@
       "dot": false,
       "surfaceColor": "default",
       "surfaceCustomColor": "#6750A4",
-      "island": true
+      "island": true,
+      "islandDashTabs": false,
+      "islandMediaClockVisible": true,
+      "islandMediaLyrics": true
     },
     {
       "id": "bar1772013998741",
@@ -648,9 +690,8 @@
       "allowWithoutTrigger": true
     }
   },
-  "configVersion": 42,
+  "configVersion": 52,
   "radiusStrength": 63,
-  "animationDuration": 250,
   "blurBorderEnabled": false,
   "dockConfigs": [
     {
@@ -677,10 +718,12 @@
       "smartAutoHide": true,
       "useOverlayLayer": false,
       "editOnRightClick": false,
+      "showEditWidgetsInContextMenu": true,
       "showOnFullscreen": false,
       "openOnOverview": false,
       "groupByApp": false,
       "separatePinnedAndRunningApps": false,
+      "showRunningApps": true,
       "restoreSpecialWorkspaceOnClick": false,
       "isolateDisplays": false,
       "indicatorStyle": "circle",
@@ -761,25 +804,76 @@
       "row": 1
     },
     {
-      "id": "cpu",
+      "id": "sysmon",
       "w": 1,
       "h": 2,
       "col": 5,
-      "row": 4
+      "row": 4,
+      "instanceId": "cpu-4",
+      "config": {
+        "layout": "tiles",
+        "style": "icon",
+        "graphInterval": 300,
+        "metrics": [
+          {
+            "device": "cpu",
+            "vals": [
+              "usage",
+              "temp"
+            ],
+            "graph": true,
+            "on": true
+          }
+        ]
+      }
     },
     {
-      "id": "memory",
+      "id": "sysmon",
       "w": 1,
       "h": 2,
       "col": 4,
-      "row": 4
+      "row": 4,
+      "instanceId": "memory-5",
+      "config": {
+        "layout": "tiles",
+        "style": "icon",
+        "graphInterval": 300,
+        "metrics": [
+          {
+            "device": "memory",
+            "vals": [
+              "used"
+            ],
+            "graph": true,
+            "on": true
+          }
+        ]
+      }
     },
     {
-      "id": "disk",
+      "id": "sysmon",
       "w": 1,
       "h": 2,
       "col": 3,
-      "row": 4
+      "row": 4,
+      "instanceId": "disk-6",
+      "config": {
+        "layout": "tiles",
+        "style": "icon",
+        "graphInterval": 300,
+        "metrics": [
+          {
+            "device": "disk",
+            "vals": [
+              "space",
+              "read"
+            ],
+            "mount": "/",
+            "graph": true,
+            "on": true
+          }
+        ]
+      }
     },
     {
       "id": "weather",
@@ -799,9 +893,6 @@
   "dashOptions": {
     "media": {
       "animatedArt": true
-    },
-    "disk": {
-      "io": true
     },
     "calendar": {
       "weekends": true
@@ -974,5 +1065,8 @@
   ],
   "density": "compact",
   "interfaceStyle": "expressive",
-  "systemTrayIconTintMode": "none"
+  "systemTrayIconTintMode": "none",
+  "motionDuration": 0,
+  "controlCenterColumns": 8,
+  "screenshotAnnotate": true
 }
