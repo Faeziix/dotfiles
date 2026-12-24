@@ -9,9 +9,8 @@ search_shortcut: off
 # Default separators plus control characters, so a brief still expands
 # right after Ctrl+W / Ctrl+Backspace / Ctrl+U deletes the previous word.
 # The apostrophe is left out on purpose: with it, the t of don't and the s of
-# it's count as words, so t s d m could never be codes (t = the). A brief
-# before 's 'd 'll 've 're still expands (te's -> there's): build_gregg.py
-# writes those forms to match/fixes.yml.
+# it's count as words, so t s d m could never be codes (t = the). No code holds
+# an apostrophe, so a brief before 's 'd 'll 've 're does not expand (te's).
 word_separators: [" ", ",", ".", "?", "!", "\r", "\n", "\t", "\"", "\x0c", "(", ")", "[", "]", "{", "}", "<", ">", ":", ";", "\xa0", "\x01", "\x02", "\x03", "\x04", "\x05", "\x06", "\x07", "\x08", "\x0b", "\x0e", "\x0f", "\x10", "\x11", "\x12", "\x13", "\x14", "\x15", "\x16", "\x17", "\x18", "\x19", "\x1a", "\x1b", "\x1c", "\x1d", "\x1e", "\x1f", "\x7f"]
 
 # No pause between injected keys (default is 1 ms each). The faster the word

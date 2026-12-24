@@ -1,11 +1,11 @@
 {
   "_about": [
     "Phrase grammar: one rule makes every 'pronoun + helper (+ not) + verb' phrase. Edit this, then run: python3 ~/.config/espanso/build_gregg.py",
-    "A phrase code is   pronoun + helper + ' + verb.   The ' means not and is optional. The verb is optional too.",
-    "  i + c + kn      = ickn     I can know          w + sl' + cr   = wsl'cr   we shouldn't create",
-    "  i + d' + kn     = id'kn    I don't know        it + b + wk    = itbwk    it is working",
+    "A phrase code is   pronoun + helper + x + verb.   The x means not and is optional. The verb is optional too.",
+    "  i + c + kn      = ickn     I can know          w + slx + cr   = wslxcr   we shouldn't create",
+    "  i + dx + kn     = idxkn    I don't know        it + b + wk    = itbwk    it is working",
     "  ty + h + cr     = tyhcr    they have created   it + sl + b    = itslb    it should be",
-    "  i + b           = ib       I am                it + d'        = itd'     it doesn't",
+    "  i + b           = ib       I am                it + dx        = itdx     it doesn't",
     "The verb part is the verb's OWN code from your dictionary (know = kn, create = cr), so there is nothing new to learn per verb.",
     "A verb with no code is spelled out in full (see, get, go, add). Set 'code' on a verb to choose one.",
     "No helper means the plain present: i + kn = ikn I know, it + wk = itwk it works.",
@@ -27,9 +27,9 @@
     "keep_inner": 0.9,
     "skip": ["cwd", "pwd", "env", "src", "tmp", "cfg", "ctx", "req", "res", "msg", "err", "args", "idx", "len", "str", "obj", "btn", "nav", "img", "ref", "util", "impl", "init", "conf", "repo", "func", "prev", "curr", "temp", "auth", "todo", "info", "spec", "dist", "prod", "stdin", "stdout", "regex", "json", "html", "http", "https", "sudo", "grep", "diff"]
   },
-  "negation": "'",
+  "negation": "x",
   "min_uses": 0,
-  "skip": ["id"],
+  "skip": ["id", "cwd"],
   "beats_rule_codes": true,
   "pronouns": {
     "i":  {"word": "I",    "person": "1s"},
@@ -38,22 +38,61 @@
     "ty": {"word": "they", "person": "3p"},
     "it": {"word": "it",   "person": "3s"},
     "ts": {"word": "this", "person": "3s"},
-    "tt": {"word": "that", "person": "3s"}
+    "tt": {"word": "that", "person": "3s"},
+    "e":  {"word": "there", "person": "3s", "verbs": false},
+    "he": {"word": "he",    "person": "3s", "verbs": false},
+    "she": {"word": "she",  "person": "3s", "verbs": false}
   },
   "helpers": {
     "":   {"name": "plain present", "verb": "present"},
-    "d":  {"name": "do",     "verb": "base", "forms": {"3s": "does", "*": "do"},  "not": {"3s": "doesn't", "*": "don't"}},
+    "d":  {"name": "do",     "verb": "base", "forms": {"3s": "does", "*": "do"},  "not": {"3s": "doesn't", "*": "don't"}, "alt": {"3s": "ds", "*": "do"}},
     "dd": {"name": "did",    "verb": "base", "forms": {"*": "did"},    "not": {"*": "didn't"}},
-    "c":  {"name": "can",    "verb": "base", "forms": {"*": "can"},    "not": {"*": "can't"}},
+    "c":  {"name": "can",    "verb": "base", "forms": {"*": "can"},    "not": {"*": "can't"}, "alt": {"*": "cn"}},
     "cl": {"name": "could",  "verb": "base", "forms": {"*": "could"},  "not": {"*": "couldn't"}},
     "wi": {"name": "will",   "verb": "base", "forms": {"*": "will"},   "not": {"*": "won't"}},
     "wd": {"name": "would",  "verb": "base", "forms": {"*": "would"},  "not": {"*": "wouldn't"}},
-    "sl": {"name": "should", "verb": "base", "forms": {"*": "should"}, "not": {"*": "shouldn't"}},
-    "h":  {"name": "have",   "verb": "pp",   "forms": {"3s": "has", "*": "have"}, "not": {"3s": "hasn't", "*": "haven't"}},
+    "sl": {"name": "should", "verb": "base", "forms": {"*": "should"}, "not": {"*": "shouldn't"}, "alt": {"*": "sh"}},
+    "h":  {"name": "have",   "verb": "pp",   "forms": {"3s": "has", "*": "have"}, "not": {"3s": "hasn't", "*": "haven't"}, "alt": {"3s": "hs", "*": "hv"}},
     "b":  {"name": "am / is / are", "verb": "ing",
-           "forms": {"1s": "am", "3s": "is", "*": "are"}, "not": {"1s": "am not", "3s": "is not", "*": "are not"}},
+           "forms": {"1s": "am", "3s": "is", "*": "are"}, "not": {"1s": "am not", "3s": "is not", "*": "are not"}, "alt": {"1s": "am", "3s": "is", "*": "ar"}},
     "ws": {"name": "was / were", "verb": "ing",
-           "forms": {"1s": "was", "3s": "was", "*": "were"}, "not": {"1s": "wasn't", "3s": "wasn't", "*": "weren't"}}
+           "forms": {"1s": "was", "3s": "was", "*": "were"}, "not": {"1s": "wasn't", "3s": "wasn't", "*": "weren't"}, "alt": {"1s": "wa", "3s": "wa", "*": "wr"}},
+    "hd": {"name": "had",    "verb": "pp",   "forms": {"*": "had"},    "not": {"*": "hadn't"}},
+    "mit": {"name": "might", "verb": "base", "forms": {"*": "might"}},
+    "mst": {"name": "must",  "verb": "base", "forms": {"*": "must"}}
+  },
+  "exceptions": {"there is": "teri", "I like": "ili", "can we do": "cwdo", "I can do": "icdo", "we have done": "whdn", "I still don't": "isld", "should I do": "shid"},
+  "questions": {
+    "_about": "Helper first: helper + (x) + pronoun + verb. c + i = ci can I, is + tt = istt is that, dd + y = ddy did you, c + y + mk = cymk can you make. 'alt' is the helper's code when the first one is taken. 'bare' pronouns get no verb (do it, have this).",
+    "verb_pronouns": ["i", "y", "w", "ty", "it"],
+    "exceptions": {"is it": "iit", "is there": "isr", "are there": "rth", "do this": "dths", "does this": "dsths", "do we": "dwe", "should we": "shwe"},
+    "helpers": {
+      "c":  {"verb": "base", "forms": {"*": "can"}, "not": {"*": "can't"}, "alt": "cn"},
+      "cl": {"verb": "base", "forms": {"*": "could"}, "not": {"*": "couldn't"}, "alt": "cld"},
+      "s":  {"verb": "base", "forms": {"*": "should"}, "not": {"*": "shouldn't"}, "skip": ["it"], "alt": "sh"},
+      "wi": {"verb": "base", "forms": {"*": "will"}, "not": {"*": "won't"}},
+      "wd": {"verb": "base", "forms": {"*": "would"}, "not": {"*": "wouldn't"}},
+      "d":  {"verb": "base", "forms": {"*": "do"}, "not": {"*": "don't"}, "skip": ["e", "he", "she"], "bare": ["it", "ts", "tt"], "alt": "do"},
+      "ds": {"verb": "base", "forms": {"3s": "does"}, "not": {"3s": "doesn't"}, "skip": ["e"]},
+      "dd": {"verb": "base", "forms": {"*": "did"}, "not": {"*": "didn't"}, "skip": ["e"]},
+      "h":  {"verb": "pp", "forms": {"*": "have"}, "not": {"*": "haven't"}, "skip": ["e", "he", "she"], "bare": ["it", "ts", "tt"], "alt": "hv"},
+      "hs": {"verb": "pp", "forms": {"3s": "has"}, "not": {"3s": "hasn't"}},
+      "m":  {"verb": "ing", "forms": {"1s": "am"}},
+      "is": {"verb": "ing", "forms": {"3s": "is"}, "not": {"3s": "isn't"}},
+      "r":  {"verb": "ing", "forms": {"2": "are", "1p": "are", "3p": "are", "there": "are"}, "not": {"2": "aren't", "1p": "aren't", "3p": "aren't"}, "alt": "ar"},
+      "ws": {"verb": "ing", "forms": {"1s": "was", "3s": "was"}, "not": {"1s": "wasn't", "3s": "wasn't"}, "alt": "wa"},
+      "wr": {"verb": "ing", "forms": {"2": "were", "1p": "were", "3p": "were"}, "not": {"2": "weren't", "1p": "weren't", "3p": "weren't"}}
+    },
+    "words": {
+      "_about": "Question word + helper (wt + ds = wtds what does), and question word + helper + pronoun (hw + ds + it = hwdsit how does it). 'alone' is its code with no pronoun.",
+      "w":   {"word": "what",  "alone": "wt"},
+      "wy":  {"word": "why"},
+      "hw":  {"word": "how"},
+      "wn":  {"word": "when"},
+      "wer": {"word": "where"},
+      "wo":  {"word": "who"},
+      "wi":  {"word": "which"}
+    }
   },
   "verbs": {
     "know":       {"past": "knew", "pp": "known", "no_ing": true},
@@ -89,6 +128,7 @@
     "read":       {"past": "read", "pp": "read"},
     "say":        {"past": "said", "pp": "said"},
     "have":       {"past": "had", "pp": "had", "3s": "has"},
-    "be":         {"code": "b", "pp": "been", "only": ["c", "cl", "wi", "wd", "sl", "h"]}
+    "do":         {"code": "d", "past": "did", "pp": "done", "3s": "does", "only": ["c", "cl", "wi", "wd", "sl", "h", "b", "ws", "hd", "mit", "mst"]},
+    "be":         {"code": "b", "pp": "been", "only": ["c", "cl", "wi", "wd", "sl", "h", "hd", "mit", "mst"]}
   }
 }

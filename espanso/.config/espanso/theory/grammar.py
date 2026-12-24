@@ -5,8 +5,8 @@ on every build and adds the result to dictionary.json as kind "grammar", after
 every other code: a phrase code never takes a code, word or token that is
 already something else.
 
-    code = pronoun + helper + ["'" for not] + [verb code]
-    i + d' + kn = id'kn  I don't know        it + sl + b = itslb  it should be
+    code = pronoun + helper + [x for not] + [verb code]
+    i + dx + kn = idxkn  I don't know        it + sl + b = itslb  it should be
 
 The verb part is the verb's own code from dictionary.json (know = kn), or the
 verb spelled out when it has none (see, get, go).
@@ -96,7 +96,7 @@ def generate(spec, codes):
     """Every phrase the grammar makes: list of (code, phrase, rule), in table order."""
     neg = spec["negation"]
     vcode = verb_codes(spec, codes)
-    out = []
+    out = [(code, phrase, "exception") for phrase, code in spec.get("exceptions", {}).items()]
     for pc, p in spec["pronouns"].items():
         person = p["person"]
         for hc, h in spec["helpers"].items():
@@ -108,6 +108,11 @@ def generate(spec, codes):
                 rule = f"{pc}+{hc or '-'}{neg if negated else ''}"
                 if hc:                                       # helper with no verb: I can, it isn't
                     out.append((head, f"{p['word']} {aux}", rule))
+                    if "alt" in h:
+                        alt = pc + pick(h["alt"], person) + (neg if negated else "")
+                        out.append((alt, f"{p['word']} {aux}", rule + " alt"))
+                if not p.get("verbs", True):
+                    continue
                 for lemma, info in spec["verbs"].items():
                     if "only" in info and hc not in info["only"]:
                         continue
@@ -120,6 +125,53 @@ def generate(spec, codes):
                         continue
                     words = [p["word"]] + ([aux] if aux else []) + [verb_form(lemma, info, form, person)]
                     out.append((head + vcode[lemma], " ".join(words), f"{rule}+{lemma}"))
+    return out + questions(spec, vcode)
+
+
+def questions(spec, vcode):
+    """Helper first: can I, is that, did you make; then the question words before them:
+    what does, how does it. Same rows as generate()."""
+    q = spec.get("questions")
+    if not q:
+        return []
+    neg, exceptions, out, plain = spec["negation"], q.get("exceptions", {}), [], []
+    for hc, h in q["helpers"].items():
+        for pc, p in spec["pronouns"].items():
+            if pc in h.get("skip", []):
+                continue
+            person = p["person"]
+            for negated in (False, True):
+                table = h.get("not", {}) if negated else h["forms"]
+                aux = table.get(p["word"], table.get(person, table.get("*")))
+                if not aux:
+                    continue
+                phrase, rule = f"{aux} {p['word']}", f"{hc}{neg if negated else ''}+{pc}"
+                heads = [c + (neg if negated else "") + pc for c in (hc, h.get("alt")) if c]
+                if phrase in exceptions:
+                    heads = [exceptions[phrase]]
+                out += [(head, phrase, rule) for head in heads]
+                if negated:
+                    continue
+                plain.append((heads, phrase, rule))
+                if pc not in q["verb_pronouns"] or pc in h.get("bare", []):
+                    continue
+                for lemma, info in spec["verbs"].items():
+                    if lemma == "be" and h["verb"] != "base" or h["verb"] == "ing" and info.get("no_ing"):
+                        continue
+                    if lemma in ("be", "do") and aux in ("do", "does", "did"):
+                        continue
+                    out.append((heads[0] + vcode[lemma], f"{phrase} {verb_form(lemma, info, h['verb'], person)}",
+                                f"{rule}+{lemma}"))
+    for wc, w in q["words"].items():
+        if wc == "_about":
+            continue
+        for hc, h in q["helpers"].items():
+            for aux in dict.fromkeys(h["forms"].values()):
+                for c in filter(None, (hc, h.get("alt"))):
+                    out.append((w.get("alone", wc) + c, f"{w['word']} {aux}", f"{wc}+{c}"))
+        for heads, phrase, rule in plain:
+            for lead in dict.fromkeys((wc, w.get("alone", wc))):
+                out.append((lead + heads[0], f"{w['word']} {phrase}", f"{wc}+{rule}"))
     return out
 
 
@@ -286,7 +338,8 @@ def chains(spec, codes, counts=None, words=frozenset()):
 def make(codes, taken_triggers=(), never=(), cmds=(), words=(), counts=None, spec=None, report=True):
     """The phrase codes to add: {code: {"word", "kind": "grammar", "rule", "typed"?}}.
 
-    codes           dictionary.json 'codes' as built so far (they all win)
+    codes           dictionary.json 'codes' as built so far (they all win, and a
+                    phrase that already has one of them gets no grammar code)
     taken_triggers  every other espanso trigger (fixes, apostrophe tails)
     never           blocked words, extra_block, tokens you type as-is
     cmds, words     shell commands and dictionary words (a code must be neither)
@@ -299,12 +352,13 @@ def make(codes, taken_triggers=(), never=(), cmds=(), words=(), counts=None, spe
     by_word = {}
     for c, e in codes.items():
         by_word.setdefault(e["word"].lower(), c)
-    left_out, kept, taken = [], {}, []
+    left_out, kept, taken, gram_of = [], {}, [], {}
     for code, phrase, rule in generate(spec, codes):
         used = counts.get(phrase.lower(), 0)
         beats = (code in codes and spec.get("beats_rule_codes") and codes[code]["kind"] == "rule"
                  and not codes[code].get("typed"))
         reason = (
+            f"has your code {by_word[phrase.lower()]!r}" if phrase.lower() in by_word else
             f"code of {codes[code]['word']!r}" if code in codes and not beats else
             "another trigger" if code in taken_triggers else
             "never a code (blocked or typed as-is)" if code in never else
@@ -318,6 +372,13 @@ def make(codes, taken_triggers=(), never=(), cmds=(), words=(), counts=None, spe
                 left_out.append((other["rule"], code, other["word"], f"same code as {phrase!r}, typed more"))
             else:
                 reason = f"same code as {other['word']!r}"
+        prev = gram_of.get(phrase.lower())
+        if reason is None and prev:
+            if len(prev) <= len(code):
+                reason = f"has the grammar code {prev!r}"
+            else:
+                left_out.append((kept[prev]["rule"], prev, phrase, f"has the grammar code {code!r}"))
+                del kept[prev]
         if reason:
             left_out.append((rule, code, phrase, reason))
             continue
@@ -327,6 +388,7 @@ def make(codes, taken_triggers=(), never=(), cmds=(), words=(), counts=None, spe
         if used:
             entry["typed"] = used
         kept[code] = entry
+        gram_of[phrase.lower()] = code
     # Chains: after every grammar code, and they never take a code from anything.
     chain_left, n_chain = [], 0
     chain_skip = set(spec.get("chains", {}).get("skip", []))
@@ -334,6 +396,7 @@ def make(codes, taken_triggers=(), never=(), cmds=(), words=(), counts=None, spe
     for code, phrase, parts, uses in chains(spec, codes, words=words):
         low = code.lower().replace("'", "")
         reason = (
+            f"has your code {by_word[phrase.lower()]!r}" if phrase.lower() in by_word else
             f"code of {codes[code]['word']!r}" if code in codes else
             f"{kept[code]['kind']} code of {kept[code]['word']!r}" if code in kept else
             "in chains.skip (a name you type as-is)" if code in chain_skip else
@@ -352,7 +415,7 @@ def make(codes, taken_triggers=(), never=(), cmds=(), words=(), counts=None, spe
         return kept, left_out
     with open(REPORT, "w", encoding="utf-8") as f:
         f.write(f"Phrase grammar ({SPEC}): {len(kept)} codes made, {len(left_out)} left out.\n"
-                f"A phrase that already has another code of yours still gets its grammar code;\n"
+                f"A phrase that already has a code of yours gets no grammar or chain code;\n"
                 f"one left out below still has its other code (see 'already has').\n\n")
         if taken:
             f.write(f"Rule codes the grammar took ({len(taken)}; those words, never typed by you, now have no code):\n")

@@ -50,10 +50,9 @@ FORMS = dict(_CFG["forms"])
 SAVES_ONE = set(_CFG["saves_one"])
 ALLOW = set(_CFG["allow"])
 EXTRA_BLOCK = set(_CFG["extra_block"])
-# Endings that follow an apostrophe. The apostrophe is not a word separator
-# (see config/default.yml), so each brief gets these forms written out:
-# te's -> there's, ty've -> they've.
-TAILS = ("s", "d", "ll", "ve", "re")
+# Endings that follow an apostrophe. Empty: no code holds an apostrophe, so a
+# brief before 's 'd 'll 've 're is typed as the word in full.
+TAILS = ()
 
 VOWELS = "aeiou"
 
@@ -271,8 +270,7 @@ def main(usage=None):
           f"{f' ({dropped} gave way)' if dropped else ''}, "
           f"{len(every) - len(set(briefs) | set(by_code))} suffixed)")
 
-    # Fixes, and each brief before 's 'd 'll 've 're (only needed while the
-    # apostrophe is not a separator; with it, the brief expands at the ').
+    # Fixes, and each brief before the endings in TAILS.
     fixes = {w: r for w, r in FIXES.items() if w not in every}
     tails = {} if split else {f"{code}'{t}": f"{word}'{t}" for code, word in every.items()
                               if " " not in word and "'" not in word for t in TAILS}
@@ -300,6 +298,7 @@ def write_outputs(every, kinds, fixes, tails):
             e["typed"] = typed[e["word"]]
     fixes = {w: r for w, r in fixes.items() if w not in codes}
     codes.update(grammar_codes(codes, tails, fixes))
+    codes = {c: e for c, e in codes.items() if "'" not in c}
     # Grammar codes first: the hint overlay and the practice app keep the LAST code
     # they read for a phrase, so where you have a hand code for it too (ih, idnk),
     # yours is the one they show and teach.

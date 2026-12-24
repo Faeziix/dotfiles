@@ -304,6 +304,15 @@ def spelled_from(code, word):
     return all(c in rest for c in code)
 
 
+def readable(code, word):
+    """False for a code that is nearly all vowels (inconsistency ioy, build bui):
+    after its first letter a code of three letters or more has at most one vowel
+    or y, unless the word has too few consonants for that (audio)."""
+    later = re.sub(r"[aeiouy]", "", re.sub(r"(.)\1", r"\1", word[1:]))
+    vowels = sum(c in "aeiouy" for c in code[1:])
+    return len(code) < 3 or vowels <= max(1, len(code) - 1 - len(later))
+
+
 def spelled(word, count):
     """Code candidates from the spelling alone (no pronunciation needed), best first.
     Two letters only for four-letter words and for words you type a lot."""
@@ -326,7 +335,7 @@ def spelled(word, count):
     from itertools import combinations
     for n in (3, 4):
         out += [w[0] + "".join(w[i] for i in idx) for idx in combinations(range(1, len(w)), n - 1)]
-    return [c for c in dict.fromkeys(out) if 2 <= len(c) <= len(word) - 2 and spelled_from(c, word)]
+    return [c for c in dict.fromkeys(out) if 2 <= len(c) <= len(word) - 2 and spelled_from(c, word) and readable(c, word)]
 
 
 def personal_blocked(code, cmds):
@@ -355,13 +364,15 @@ DICTIONARY = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file
 
 
 def load_dictionary(kinds=None):
-    """code -> word in dictionary.json (of the given kinds, or all); empty when there is none yet."""
+    """code -> word in dictionary.json (of the given kinds, or all); empty when there is none yet.
+    A code that is nearly all vowels is left out, so its word gets a new one."""
     path = os.environ.get("THEORY_PREVIOUS") or DICTIONARY
     if not os.path.exists(path):
         return {}
     with open(path, encoding="utf-8") as f:
         codes = json.load(f)["codes"]
-    return {c: e["word"] for c, e in codes.items() if kinds is None or e["kind"] in kinds}
+    return {c: e["word"] for c, e in codes.items() if (kinds is None or e["kind"] in kinds)
+            and (not e["word"].isalpha() or readable(c, e["word"]))}
 
 
 def load_previous():
@@ -459,6 +470,8 @@ def main(cmu_path, briefs_path, out_path, n_words=10000, dic_path=None, existing
             return "saves <2"
         if not spelled_from(code, w):
             return "not spelled from the word"
+        if not readable(code, w):
+            return "nearly all vowels"
         if code in taken:
             return f"taken by {taken[code]}"
         if how == "silent gh":
@@ -651,10 +664,10 @@ def usage_candidates(th, word, length, assigned, every=True):
                 out += [w[0] + w[vi] + c for c in w[vi + 1:] if c not in "aeiouy"]
         if every:
             out += spelled(word, 0)
-    return [c for c in dict.fromkeys(out) if len(c) == length and spelled_from(c, word)]
+    return [c for c in dict.fromkeys(out) if len(c) == length and spelled_from(c, word) and readable(c, word)]
 
 
-def usage_codes(th, cmds, hand, fixes, current, mine, real):
+def usage_codes(th, cmds, hand, fixes, current, mine, real, pinned=()):
     """Your most-typed words get the shortest codes: each word in turn, most typed
     first, takes its most natural two-letter code that no word typed more has,
     else a three-letter one, and so on. A word keeps the code it has when
@@ -663,8 +676,8 @@ def usage_codes(th, cmds, hand, fixes, current, mine, real):
     those codes are kept free for it.
 
     hand: the hand-picked briefs; current: code -> word as espanso has it now.
-    Phrases, contractions, one-letter codes and fixes are never touched."""
-    fixed = {c for c, w in hand.items() if len(c) == 1 or " " in w or "'" in w} | set(fixes)
+    Phrases, contractions, one-letter codes, pinned briefs and fixes are never touched."""
+    fixed = {c for c, w in hand.items() if len(c) == 1 or " " in w or "'" in w or c in pinned} | set(fixes)
     fixed |= {c for c, w in current.items() if not re.fullmatch(r"[a-z]+", w)}
     fixed_words = {w for c, w in hand.items() if c in fixed}
     cur = {}
@@ -786,7 +799,7 @@ def write_usage(cmu_path, briefs_path, dic_path):
     current = load_dictionary()                        # the codes you have now: kept where they still fit
     th = Theory(load_cmudict(cmu_path), {})
     assigned, moves = usage_codes(th, shell_commands(), {**cfg["briefs"], **cfg.get("phrases", {}), **cfg["short"]}, cfg["fixes"], current,
-                                  load_my_words(), load_real_words(dic_path))
+                                  load_my_words(), load_real_words(dic_path), set(cfg.get("pinned", [])))
     out = os.environ.get("USAGE_OUT") or USAGE_PATH
     json.dump(assigned, open(out, "w"), indent=0)
     changed = [m for m in moves if m[2] != m[3]]
@@ -824,7 +837,23 @@ def write_rules(rows, existing, out_path):
 # Prefixes a code follows: re-, un-, dis- + a word with a code take that code
 # behind r, u or ds (generate gn, regenerate rgn). com-/con-/ex- are left out:
 # context, compress and configure are not text, press and figure with a prefix.
-FAMILY_PREFIXES = [("re", "r"), ("un", "u"), ("dis", "ds")]
+FAMILY_PREFIXES = [("re", "r"), ("un", "u"), ("dis", "ds"),
+                   ("in", "i"), ("im", "i"), ("il", "i"), ("ir", "i")]
+# Nouns and adjectives made from another word: consistency = consistent + c,
+# generation = generate + n, availability = available + t, historical = historic + l.
+RELATED = [
+    ("c", "ency", lambda w: [w[:-4] + "ent"]),
+    ("c", "ancy", lambda w: [w[:-4] + "ant"]),
+    ("c", "ence", lambda w: [w[:-4] + "ent", w[:-4], w[:-4] + "e"]),
+    ("c", "ance", lambda w: [w[:-4] + "ant", w[:-4], w[:-4] + "e"]),
+    ("n", "ation", lambda w: [w[:-5] + "ate", w[:-5] + "e", w[:-5]]),
+    ("n", "ition", lambda w: [w[:-5] + "e"]),
+    ("n", "tion", lambda w: [w[:-4] + "t", w[:-4] + "te"]),
+    ("n", "sion", lambda w: [w[:-4] + "d", w[:-4] + "de", w[:-4] + "se", w[:-4] + "s"]),
+    ("t", "ability", lambda w: [w[:-5] + "le"]),
+    ("t", "ibility", lambda w: [w[:-5] + "le"]),
+    ("l", "ical", lambda w: [w[:-2]]),
+]
 FAMILY_EXTRA_ZIPF = 2.5
 INCONSISTENT = 3.0          # a word you type left out of its family costs as much as 3 more keys a use     # a derived word not in the dictionary yet joins at this frequency
 FINAL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "final-codes.json")
@@ -871,6 +900,11 @@ def family_parent(w, have, zipf=None, skip=()):
                 best = (s, "", code)
     if best:
         return best
+    for code, end, rebuild in RELATED:
+        if w.endswith(end):
+            for s in rebuild(w):
+                if s != w and s in have and len(s) >= 4:
+                    return s, "", code
     for start, code in FAMILY_PREFIXES:
         rest = w[len(start):]
         if w.startswith(start) and rest in have and len(rest) >= 4:
@@ -905,8 +939,9 @@ def families(hand_path, rule_path, briefs_path, dic_path, cmu_path, out_path=FIN
         current[c], kind[c] = w, hand["kinds"][c]
     triggers = set(hand.get("fixes", {})) | set(hand.get("tails", {}))
     short = {c: w for c, w in cfg["short"].items() if current.get(c) == w}
+    pinned = {c for c in cfg.get("pinned", []) if current.get(c) == cfg["briefs"].get(c)}
     fixed = {c: w for c, w in current.items()
-             if len(c) == 1 or not re.fullmatch(r"[a-z]+", w) or c in short}
+             if len(c) == 1 or not re.fullmatch(r"[a-z]+", w) or c in short or c in pinned}
     layer_code = {}
     for c, w in current.items():
         if c not in fixed and (w not in layer_code or len(c) < len(layer_code[w])):
@@ -943,8 +978,9 @@ def families(hand_path, rule_path, briefs_path, dic_path, cmu_path, out_path=FIN
             zf[x] = zipf_frequency(x, "en")
         return zf[x]
 
-    # One-letter codes (t the, n and) are no base: thing is not t + g.
-    bases = lambda: have - {w for w, c in fixed_word.items() if len(c) == 1}
+    # One-letter codes of three-letter words (t the, n and) are no base: thing is
+    # not t + g. Longer words are (k like: ks likes, kd liked).
+    bases = lambda: have - {w for w, c in fixed_word.items() if len(c) == 1 and len(w) <= 3}
     grew = True
     while grew:
         grew = False
@@ -1097,13 +1133,18 @@ def families(hand_path, rule_path, briefs_path, dic_path, cmu_path, out_path=FIN
                 continue
         codes = derive(root, choice)
         mine_ = [root] + fam[root]
-        for w, c in sorted(codes.items(), key=lambda x: -zipf[x[0]]):
+        for w in mine_:                                 # a word before the words made from it
             if w in fixed_word:
                 continue
+            if w != root:
+                base, pre, end = parent[w]
+                codes[w] = pre + codes[base] + end
+            c = codes[w]
             if w != root:
                 c2, _ = member_choice(root, w, codes, mine_)
                 if c2 and c2 != c and c2 not in taken:
                     taken[c2] = final[c2] = w           # keeps the code it has: cheaper than following
+                    codes[w] = c2                       # and its own endings follow that code
                     kept_own.append((w, c2, c))
                     continue
             if len(w) - len(c) < 2 or (w != root and not free(c, w)) or (w == root and c in taken and c not in fixed):
