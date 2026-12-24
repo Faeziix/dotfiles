@@ -16,8 +16,33 @@ screenshot_monitor() {
 }
 
 screenshot_window() {
-  niri_capture screenshot-window
+  local window id width height scale
+  window=$(niri msg --json focused-window)
+  scale=$(niri msg --json focused-output | jq -r '.logical.scale')
+  read -r id width height < <(jq -r --argjson scale "$scale" \
+    '[.id, (.layout.window_size[] * $scale | floor)] | join(" ")' <<< "$window")
+
+  niri_capture screenshot-window --id "$id"
+  crop_window_margin "$width" "$height"
   handle_notification
+}
+
+crop_window_margin() {
+  local width=$1 height=$2 image_width image_height box box_width box_height
+  read -r image_width image_height < <(magick identify -format '%w %h\n' "$TEMP_FILE")
+  if [ "$image_width" -le "$((width + 1))" ] && [ "$image_height" -le "$((height + 1))" ]; then
+    return 0
+  fi
+
+  box=$(magick "$TEMP_FILE" -alpha extract -threshold 50% -format '%@' info:)
+  IFS='x+' read -r box_width box_height _ <<< "$box"
+  if [ "$box_width" -lt "$((width - 1))" ] || [ "$box_height" -lt "$((height - 1))" ]; then
+    return 0
+  fi
+
+  magick "$TEMP_FILE" -crop "$box" +repage "png:$TEMP_FILE.crop"
+  mv -- "$TEMP_FILE.crop" "$TEMP_FILE"
+  wl-copy --type image/png < "$TEMP_FILE"
 }
 
 niri_capture() {
