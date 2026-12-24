@@ -107,7 +107,7 @@ render() {
   {
     IFS=$'\t' read -r enabled theme
     cat >"$state_dir/rows"
-  } < <(tmux display-message -p $'#{@vtabs}\t#{@thm_fg} #{@thm_overlay_1} #{@thm_mauve} #{@thm_surface_0} #{@thm_green} #{@thm_red}' \; \
+  } < <(tmux display-message -p $'#{@vtabs}\t#{@thm_fg} #{@thm_overlay_1} #{@thm_mauve} #{@thm_surface_0} #{@thm_green} #{@thm_red} #{@thm_crust}' \; \
     list-windows -a -F $'#{session_id}\t#{E:@vtabs_row}' \; \
     list-panes -a -f '#{m/r:^(waiting|done)$,#{@claude_state}}' \
     -F $'needs\t#{@claude_state}\t#{@claude_state_since}\t#{pane_id}\t#{window_id}\t#{session_name}\t#{E:@claude_title_full}')

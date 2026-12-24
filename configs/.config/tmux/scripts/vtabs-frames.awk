@@ -63,9 +63,15 @@ function needs_rows(own,    i, count) {
   return count + 0
 }
 
-function needs_section(own, height, width, shown, total,    i, line, out, glyph, place, title, room, drawn_rows) {
+function needs_section(own, height, width, shown, total,    i, line, out, glyph, place, title, room, drawn_rows, tally, heading, hint) {
   line = height - shown
-  out = at(line - 1) at(line) sgr_colour(38, muted) " Needs you" (total > shown ? " (" total ")" : "") (width >= 22 ? sprintf("\033[%dG%s", width - 5, "Alt+a") : "")
+  for (i = 1; i <= needs; i++) if (need_window[i] != window[own]) tally[need_state[i]]++
+  heading = tally["waiting"] ? tally["waiting"] " waiting" : ""
+  if (tally["done"]) heading = heading (heading == "" ? "" : " · ") tally["done"] " done"
+  if (length(heading) > width - 3) heading = tally["waiting"] + tally["done"] ""
+  hint = (width - length(heading) >= 10) ? "Alt+a" : ""
+  out = at(line - 1) "\033[" line ";1H" sgr_colour(48, tally["waiting"] ? red : green) sgr_colour(38, dark) "\033[1m"
+  out = out sprintf(" %s%*s ", heading, width - 2 - length(heading), hint) "\033[0m"
   targets = ""
   for (i = 1; i <= needs && drawn_rows < shown; i++) {
     if (need_window[i] == window[own]) continue
@@ -118,7 +124,7 @@ function frame_for(session, own, height, width,    total, first, last, room, lin
 BEGIN {
   FS = "\t"
   split(theme, t, " ")
-  bright = t[1]; muted = t[2]; accent = t[3]; surface = t[4]; green = t[5]; red = t[6]
+  bright = t[1]; muted = t[2]; accent = t[3]; surface = t[4]; green = t[5]; red = t[6]; dark = t[7]
 }
 
 FILENAME == ARGV[1] { icon[$1] = $2; next }
