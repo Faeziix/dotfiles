@@ -49,6 +49,15 @@ branch_check() {
   [[ $branch == "$shown" ]] || render
 }
 
+tick() {
+  local strip_id folder
+  [[ -n $(tmux list-clients -F x) ]] || return 0
+  "$scripts_dir/../plugins/tmux-continuum/scripts/continuum_save.sh" >/dev/null 2>&1
+  while IFS=$'\t' read -r strip_id folder; do
+    [[ -n $strip_id ]] && branch_check "$folder" "$strip_id"
+  done < <(tmux list-windows -a -f '#{&&:#{window_active},#{session_attached}}' -F $'#{E:@vtabs_strip_id}\t#{pane_current_path}')
+}
+
 click() {
   local strip_id=$1 row=$2 client_name=$3 target_row pane_id
   while read -r target_row pane_id; do
@@ -179,10 +188,10 @@ load() {
 
 toggle() {
   if [[ $(tmux show-option -gv @vtabs) == on ]]; then
-    tmux set-option -g @vtabs off
+    tmux set-option -g @vtabs off \; set-option -g status on
     hide_strips
   else
-    tmux set-option -g @vtabs on \; set-option -gu @vtabs_paused
+    tmux set-option -g @vtabs on \; set-option -g status off \; set-option -gu @vtabs_paused
     show_strips
   fi
 }
@@ -222,7 +231,7 @@ case ${1:-render} in
   load) load ;;
   toggle) toggle ;;
   click) click "$2" "$3" "$4" ;;
-  branch-check) branch_check "$2" "$3" ;;
+  tick) tick ;;
   restore-width) restore_width ;;
   adopt-width) adopt_width "$2" ;;
   pause) tmux set-option -g @vtabs_paused 1; hide_strips ;;
