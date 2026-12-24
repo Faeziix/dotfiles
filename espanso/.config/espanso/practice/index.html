@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>Shorthand Practice</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,6 +21,7 @@
   --ok: #2c6a43;
   --ok-bg: #d6e9d4;
   --slow: #85590a;
+  --s1: #257de0; --s2: #f47230; --crit: #dc3c3d;
   --display: "Young Serif", Georgia, "Times New Roman", serif;
   --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -29,6 +31,7 @@
     --paper: #131915; --paper-2: #1a221c; --pad: #171f19; --pad-line: #26342a;
     --ink: #dce6d7; --ink-soft: #95a798; --rule: #2c3a30; --margin: #e0786c;
     --code-bg: #0e130f; --hi: #4a2a24; --ok: #8bd0a0; --ok-bg: #1c3324; --slow: #e2b65e;
+    --s1: #338ced; --s2: #e76624;
     color-scheme: dark;
   }
 }
@@ -36,6 +39,7 @@
   --paper: #131915; --paper-2: #1a221c; --pad: #171f19; --pad-line: #26342a;
   --ink: #dce6d7; --ink-soft: #95a798; --rule: #2c3a30; --margin: #e0786c;
   --code-bg: #0e130f; --hi: #4a2a24; --ok: #8bd0a0; --ok-bg: #1c3324; --slow: #e2b65e;
+    --s1: #338ced; --s2: #e76624;
   color-scheme: dark;
 }
 
@@ -166,6 +170,23 @@ nav.tabs a[aria-current="page"] { background: var(--ink); color: var(--paper); }
 .result .nums div { display: grid; gap: 2px; }
 .result .nums b { font: 400 28px/1 var(--display); font-variant-numeric: tabular-nums; }
 .result .nums span { font-size: 13px; color: var(--ink-soft); }
+.spd { position: relative; display: grid; gap: 8px; }
+.spd-key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--ink-soft); }
+.spd-key span { display: inline-flex; align-items: center; gap: 6px; }
+.spd-key i { display: inline-block; width: 16px; height: 2px; border-radius: 1px; }
+.spd-key .x { font: 600 13px/1 var(--mono); color: var(--crit); }
+.spd svg { display: block; width: 100%; height: auto; overflow: visible; }
+.spd .grid { stroke: var(--rule); stroke-width: 1; }
+.spd .axis { fill: var(--ink-soft); font: 500 11px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.spd .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.spd .err { stroke: var(--crit); stroke-width: 2; stroke-linecap: round; }
+.spd .hair { stroke: var(--ink-soft); stroke-width: 1; }
+.spd-tip { position: absolute; pointer-events: none; background: var(--pad); color: var(--ink); border: 1px solid var(--rule);
+  border-radius: 4px; padding: 6px 9px; font: 500 12px/1.45 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.spd-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.spd details { font-size: 13px; color: var(--ink-soft); }
+.spd table { border-collapse: collapse; margin-top: 6px; font: 500 12px/1.4 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.spd th, .spd td { padding: 2px 12px 2px 0; text-align: right; }
 .missed { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .missed span { white-space: nowrap; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -298,7 +319,7 @@ input[type="search"] { width: 100%; max-width: 360px; }
       <div class="row"><button type="button" class="primary" id="b-use-text">Practise this text</button><span class="soft" id="paste-msg"></span></div>
     </div>
     <div class="passage" id="passage" aria-label="Text to type"></div>
-    <label for="flow-input" class="soft">Type the text above. Use a code wherever you know one; it expands when you press space or punctuation.</label>
+    <label for="flow-input" class="soft">Type the text above. Use a code wherever you know one; it expands when you press space or punctuation. Press Enter to start over.</label>
     <textarea id="flow-input" rows="3" spellcheck="false" autocomplete="off" autocapitalize="none" autocorrect="off"></textarea>
     <div class="live" id="flow-live"></div>
     <div class="result" id="flow-result" hidden></div>
@@ -776,7 +797,7 @@ function setPassage(text) {
     if (words[i].inPhrase) break;
     if (ws.every((w, j) => words[i + j] && words[i + j].k === w)) { words[i].code = code; words[i].phrase = ws.length; for (let j = 1; j < ws.length; j++) words[i + j].code = null, words[i + j].inPhrase = true; break; }
   }
-  F = { text, words, start: 0, end: 0, done: false };
+  F = { text, words, start: 0, end: 0, done: false, samples: [] };
   const box = $("passage"); box.textContent = "";
   words.forEach((w, i) => {
     const s = el("span", "fw" + (w.code ? " cod" : "")); s.id = "fw" + i;
@@ -841,14 +862,94 @@ function renderFlow(st = typedState()) {
   const finished = st.complete > last || (st.complete === last && norm(st.partial) === norm(F.words[last].t) && st.partial.length >= F.words[last].t.length);
   const mins = F.start ? (performance.now() - F.start) / 60000 : 0;
   const chars = st.toks.join(" ").length;
-  const wpm = mins > 0.05 ? Math.round(chars / 5 / mins) : 0;
+  const wpm = mins > 1 / 60 ? Math.round(chars / 5 / mins) : 0;
   const live = $("flow-live"); live.textContent = "";
   const item = (b, s) => { const d = el("span"); d.append(el("b", null, b), document.createTextNode(" " + s)); live.append(d); };
   item(`${used}/${codable}`, "codes used");
   item(fmt(Math.max(0, saved)), "keys saved");
   item(wpm || "–", "wpm");
   if (wrong) item(wrong, wrong === 1 ? "word to fix" : "words to fix");
+  if (F.start && !F.done) F.samples.push([performance.now() - F.start, chars, wrong]);
   if (finished && !F.done && !wrong) finishFlow({ codable, used, saved, wpm });
+}
+function speedSeries(samples) {
+  const T = samples.length ? samples[samples.length - 1][0] : 0;
+  const n = Math.ceil(T / 1000);
+  if (T < 1500 || n < 2) return null;
+  const out = [];
+  let k = 0, cum = 0, wrong = 0, prevT = 0, prevCum = 0;
+  for (let s = 1; s <= n; s++) {
+    const tEnd = Math.min(s * 1000, T);
+    let errs = 0;
+    while (k < samples.length && samples[k][0] <= tEnd) {
+      if (samples[k][2] > wrong) errs += samples[k][2] - wrong;
+      wrong = samples[k][2]; cum = samples[k][1]; k++;
+    }
+    const wpm = tEnd > 0 ? cum / 5 / (tEnd / 60000) : 0;
+    const burst = tEnd > prevT ? Math.max(0, cum - prevCum) / 5 / ((tEnd - prevT) / 60000) : 0;
+    out.push({ s, wpm: Math.round(wpm), burst: Math.round(burst), errs });
+    prevT = tEnd; prevCum = cum;
+  }
+  return out;
+}
+function speedChart(samples, box) {
+  const data = speedSeries(samples);
+  if (!data) return null;
+  const NS = "http://www.w3.org/2000/svg";
+  const sv = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; };
+  const W = Math.max(320, (box.clientWidth || 640) - 40), H = 190, L = 34, R = 10, Tp = 10, B = 24;
+  const top = Math.max(20, ...data.map(d => Math.max(d.wpm, d.burst)));
+  const step = [10, 20, 25, 50, 100, 200].find(x => top / x <= 4) || 250;
+  const yMax = Math.ceil(top / step) * step;
+  const x = s => L + (data.length === 1 ? 0 : (s - 1) / (data.length - 1)) * (W - L - R);
+  const y = v => Tp + (1 - v / yMax) * (H - Tp - B);
+  const wrap = el("div", "spd");
+  const key = el("div", "spd-key");
+  const sw = (cls, label, color) => { const s = el("span"); const i = el("i"); i.style.background = color; s.append(i, document.createTextNode(label)); key.append(s); };
+  sw("", "wpm, average so far", "var(--s1)");
+  sw("", "burst, that second", "var(--s2)");
+  if (data.some(d => d.errs)) { const s = el("span"); s.append(el("span", "x", "×"), document.createTextNode("word typed wrong")); key.append(s); }
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Typing speed over ${data.length} seconds, ending at ${data[data.length - 1].wpm} words a minute` });
+  for (let v = 0; v <= yMax; v += step) {
+    sv("line", { class: "grid", x1: L, x2: W - R, y1: y(v), y2: y(v) }, svg);
+    sv("text", { class: "axis", x: L - 6, y: y(v) + 4, "text-anchor": "end" }, svg).textContent = v;
+  }
+  const every = Math.ceil(data.length / 10);
+  data.forEach(d => { if ((d.s - 1) % every === 0 || d.s === data.length) sv("text", { class: "axis", x: x(d.s), y: H - 6, "text-anchor": "middle" }, svg).textContent = d.s + "s"; });
+  const path = key2 => data.map((d, i) => `${i ? "L" : "M"}${x(d.s).toFixed(1)},${y(d[key2]).toFixed(1)}`).join("");
+  sv("path", { class: "ln", d: path("burst"), stroke: "var(--s2)" }, svg);
+  sv("path", { class: "ln", d: path("wpm"), stroke: "var(--s1)" }, svg);
+  data.forEach(d => { if (!d.errs) return; const cx = x(d.s), cy = y(d.burst), r = 4;
+    sv("path", { class: "err", d: `M${cx - r},${cy - r}L${cx + r},${cy + r}M${cx + r},${cy - r}L${cx - r},${cy + r}` }, svg); });
+  const hair = sv("line", { class: "hair", y1: Tp, y2: H - B, visibility: "hidden" }, svg);
+  const dots = ["var(--s1)", "var(--s2)"].map(c => sv("circle", { r: 4.5, fill: c, stroke: "var(--paper-2)", "stroke-width": 2, visibility: "hidden" }, svg));
+  const hit = sv("rect", { x: L, y: 0, width: W - L - R, height: H, fill: "transparent" }, svg);
+  const tip = el("div", "spd-tip"); tip.hidden = true;
+  const line = (color, text) => { const d = el("div"); if (color) { const i = el("i"); i.style.background = color; d.append(i); } d.append(document.createTextNode(text)); return d; };
+  const show = ev => {
+    const r = svg.getBoundingClientRect();
+    const px = (ev.clientX - r.left) * (W / r.width);
+    const d = data.reduce((a, b) => Math.abs(x(b.s) - px) < Math.abs(x(a.s) - px) ? b : a);
+    const cx = x(d.s);
+    hair.setAttribute("x1", cx); hair.setAttribute("x2", cx); hair.setAttribute("visibility", "visible");
+    [d.wpm, d.burst].forEach((v, i) => { dots[i].setAttribute("cx", cx); dots[i].setAttribute("cy", y(v)); dots[i].setAttribute("visibility", "visible"); });
+    tip.textContent = "";
+    tip.append(line(null, `${d.s}s`), line("var(--s1)", `${d.wpm} wpm`), line("var(--s2)", `${d.burst} burst`));
+    if (d.errs) tip.append(line("var(--crit)", `${d.errs} wrong`));
+    tip.hidden = false;
+    const sx = cx * (r.width / W), wr = wrap.getBoundingClientRect();
+    const left = r.left - wr.left + sx + 12;
+    tip.style.left = (left + tip.offsetWidth > wr.width ? left - tip.offsetWidth - 24 : left) + "px";
+    tip.style.top = (r.top - wr.top + 4) + "px";
+  };
+  const hide = () => { tip.hidden = true; hair.setAttribute("visibility", "hidden"); dots.forEach(c => c.setAttribute("visibility", "hidden")); };
+  hit.addEventListener("pointermove", show); hit.addEventListener("pointerdown", show); hit.addEventListener("pointerleave", hide);
+  const det = el("details"); det.append(el("summary", null, "Numbers"));
+  const tb = el("table"); const hr = el("tr"); ["second", "wpm", "burst", "wrong"].forEach(h => hr.append(el("th", null, h))); tb.append(hr);
+  data.forEach(d => { const tr = el("tr"); [d.s + "s", d.wpm, d.burst, d.errs || ""].forEach(v => tr.append(el("td", null, String(v)))); tb.append(tr); });
+  det.append(tb);
+  wrap.append(key, svg, tip, det);
+  return wrap;
 }
 function finishFlow(r) {
   F.done = true;
@@ -861,10 +962,11 @@ function finishFlow(r) {
   n(fmt(Math.max(0, r.saved)), "keys saved");
   n(r.wpm || "–", "words a minute");
   box.append(el("h3", null, missed.length ? "Done. These words have codes you typed in full:" : "Done, and you used every code."), nums);
+  const chart = speedChart(F.samples, box);
   if (missed.length) {
     const m = el("div", "missed");
     const seen = new Set();
-    missed.forEach(w => { if (seen.has(w.k)) return; seen.add(w.k); const s = el("span"); s.append(document.createTextNode(w.k + " "), el("span", "c", w.code)); m.append(s); });
+    missed.forEach(w => { const i = F.words.indexOf(w); const label = w.phrase ? F.words.slice(i, i + w.phrase).map(x => x.k).join(" ") : w.k; if (seen.has(label)) return; seen.add(label); const s = el("span"); s.append(document.createTextNode(label + " "), el("span", "c", w.code)); m.append(s); });
     box.append(m);
     const add = el("button", "primary", "Add these to my drill"); add.type = "button";
     add.onclick = () => {
@@ -879,6 +981,7 @@ function finishFlow(r) {
     };
     const row = el("div", "row"); row.append(add); box.append(row);
   }
+  if (chart) box.append(chart);
   renderStats();
 }
 
@@ -953,6 +1056,7 @@ $("src-own").onclick = () => { setSrc("own"); if (ownChunks.length) setPassage(o
 $("src-ai").onclick = () => { setSrc("ai"); writeForMe(); };
 $("b-next-pass").onclick = nextPassage;
 $("b-restart").onclick = () => { if (F) setPassage(F.text); fin.focus(); };
+fin.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); $("b-restart").click(); } });
 $("b-use-text").onclick = () => {
   const raw = $("paste-text").value.replace(/\s+/g, " ").trim();
   if (!raw) { $("paste-msg").textContent = "Paste some text first."; return; }
@@ -1086,12 +1190,12 @@ window.addEventListener("hashchange", route);
   setExpand(device.expand);
   setSrc("pass");
   route();
-  const dataP = fetch("data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const dataP = fetch("data.json", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
   const [data] = await Promise.all([dataP, store.init()]).catch(e => [null]);
   if (!data) { $("d-word").textContent = "Couldn't load your codes"; $("d-meta").textContent = "Reload the page to try again."; return; }
   ROWS = data.rows; BUILT = data.built;
-  for (const r of ROWS) { byWord.set(r[0], r); byCode.set(r[2], r[0]); if (r[0].includes(" ")) PHRASES.push([r[2], r[0].toLowerCase().split(" ")]); }
-  PHRASES.sort((a, b) => b[1].length - a[1].length);
+  for (const r of ROWS) { const had = byWord.get(r[0]); if (!had || r[2].length < had[2].length) byWord.set(r[0], r); byCode.set(r[2], r[0]); if (r[0].includes(" ")) PHRASES.push([r[2], r[0].toLowerCase().split(" ")]); }
+  PHRASES.sort((a, b) => b[1].length - a[1].length || a[0].length - b[0].length);
   // Codes that changed since you learned them start over; words that lost their code are dropped.
   const changed = [];
   for (const w in S.cards) {
