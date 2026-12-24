@@ -77,7 +77,7 @@ list_sessions() {
       row=$(printf '%s\t%s%-24.24s%s %s %s%s%s' "$session_id" "$bold" "$short_name" "$reset" "$icons" "$dim" "$session_name" "$reset")
       printf '%s\n' "$row"
     fi
-  done < <(tmux list-sessions -F "#{session_last_attached}${field_separator}#{session_id}${field_separator}#{session_name}${field_separator}#{W:#{P:#{pane_current_command}|#{@claude_state} }}" | sort -t "$field_separator" -k1,1nr)
+  done < <(tmux list-sessions -F "#{session_last_attached}${field_separator}#{session_id}${field_separator}#{session_name}${field_separator}#{W:#{P:#{?@vtabs_strip,,#{pane_current_command}|#{@claude_state} }}}" | sort -t "$field_separator" -k1,1nr)
   [[ -n $current_row ]] && printf '%s\n' "$current_row"
 }
 
@@ -97,7 +97,7 @@ print_session_annotations() {
     here_label=""
     [[ $session_id == "$current_session_id" ]] && here_label="${dim}(here)${reset}"
     printf '%s\t%s%s%s\n' "$session_name" "$(pane_icons "$panes" "$dim" "$yellow" "$red" "$green")" "$here_label" "$line_end_guard"
-  done < <(tmux list-sessions -F "#{session_id}${field_separator}#{session_name}${field_separator}#{W:#{P:#{pane_current_command}|#{@claude_state} }}")
+  done < <(tmux list-sessions -F "#{session_id}${field_separator}#{session_name}${field_separator}#{W:#{P:#{?@vtabs_strip,,#{pane_current_command}|#{@claude_state} }}}")
 }
 
 kill_session() {

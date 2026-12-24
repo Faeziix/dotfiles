@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+import json
+import os
+import sys
+
+STRIP_TITLE = "vtabs-strip"
+
+
+def shift_cell(node, columns, removed_index):
+    if isinstance(node, list):
+        for child in node:
+            shift_cell(child, columns, removed_index)
+    elif isinstance(node, dict):
+        if "x" in node:
+            node["x"] = max(0, node["x"] - columns)
+        if isinstance(node.get("i"), int) and node["i"] > removed_index:
+            node["i"] -= 1
+        for child in node.values():
+            shift_cell(child, columns, removed_index)
+
+
+def without_strip(layout_text, strip_index):
+    layout = json.loads(layout_text)
+    root = layout["L"]
+    strip = root["c"][0]
+    if root["t"] != "h" or strip.get("i") != strip_index:
+        return layout_text
+    removed_columns = strip["w"] + 1
+    root["c"].pop(0)
+    shift_cell(layout, removed_columns, strip_index)
+    root["w"] -= removed_columns
+    if len(root["c"]) == 1:
+        layout["L"] = root["c"][0]
+    return json.dumps(layout, separators=(",", ":"), ensure_ascii=False)
+
+
+def main(path):
+    with open(path, encoding="utf-8", errors="surrogateescape") as file:
+        lines = [line.rstrip("\n").split("\t") for line in file]
+    strips = {(line[1], line[2]): int(line[5]) for line in lines if line[0] == "pane" and line[6] == STRIP_TITLE}
+    kept = []
+    for line in lines:
+        window = tuple(line[1:3])
+        if window in strips:
+            if line[0] == "pane":
+                if line[6] == STRIP_TITLE:
+                    continue
+                if int(line[5]) > strips[window]:
+                    line[5] = str(int(line[5]) - 1)
+            elif line[0] == "window":
+                try:
+                    line[6] = without_strip(line[6], strips[window])
+                except (KeyError, IndexError, TypeError, ValueError):
+                    pass
+        kept.append("\t".join(line) + "\n")
+    temporary = path + ".vtabs"
+    with open(temporary, "w", encoding="utf-8", errors="surrogateescape") as file:
+        file.writelines(kept)
+    os.replace(temporary, path)
+
+
+if sys.argv[1] == "--layout":
+    print(without_strip(sys.argv[2], int(sys.argv[3])))
+else:
+    main(sys.argv[1])

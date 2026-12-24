@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+scripts_dir=$(dirname "$(readlink -f "$0")")
+IFS=, read -r _ server_pid _ <<<"${TMUX:?}"
+state_dir="${XDG_RUNTIME_DIR:-/tmp}/tmux-vtabs-$server_pid"
+mkdir -p "$state_dir"
+width_file="${XDG_STATE_HOME:-$HOME/.local/state}/tmux/vtabs-width"
+
+wrapped_mouse_keys="MouseDown1Pane:vtabs-click MouseDown3Pane:vtabs-menu M-MouseDown3Pane:vtabs-menu"
+silenced_mouse_keys="MouseDown2Pane MouseDrag1Pane M-MouseDrag1Pane C-MouseDrag1Pane WheelUpPane DoubleClick1Pane TripleClick1Pane"
+
+each_window() {
+  local hook=$1 window_id
+  shift
+  local -a batch=()
+  while read -r window_id; do
+    batch+=(set-hook -R -t "$window_id" "$hook" \;)
+  done < <(tmux list-windows -a -F '#{window_id}' "$@" | sort -u)
+  (( ${#batch[@]} == 0 )) || tmux "${batch[@]}"
+}
+
+branch_of() {
+  local folder=$1 git_dir head
+  branch=""
+  while [[ $folder == /* && ! -e $folder/.git ]]; do folder=${folder%/*}; done
+  [[ $folder == /* ]] || return 0
+  git_dir=$folder/.git
+  if [[ -f $git_dir ]]; then
+    read -r _ git_dir <"$git_dir"
+    [[ $git_dir == /* ]] || git_dir=$folder/$git_dir
+  fi
+  read -r head 2>/dev/null <"$git_dir/HEAD" || return 0
+  if [[ $head == "ref: refs/heads/"* ]]; then branch=${head#ref: refs/heads/}; else branch=${head:0:7}; fi
+}
+
+list_branches() {
+  local folder branch
+  while IFS= read -r folder; do
+    branch_of "$folder"
+    printf '%s\t%s\n' "$folder" "$branch"
+  done < <(gawk -F'\t' '$1 != "needs" && !seen[$12]++ { print $12 }' "$state_dir/rows") >"$state_dir/branches"
+}
+
+branch_check() {
+  local folder=$1 strip_id=$2 branch shown=""
+  branch_of "$folder"
+  [[ -r $state_dir/$strip_id.branch ]] && IFS= read -r shown <"$state_dir/$strip_id.branch"
+  [[ $branch == "$shown" ]] || render
+}
+
+click() {
+  local strip_id=$1 row=$2 client_name=$3 target_row pane_id
+  while read -r target_row pane_id; do
+    [[ $target_row == "$row" ]] && exec "$scripts_dir/claude-focus-pane" "$pane_id" "$client_name"
+  done <"$state_dir/$strip_id.targets"
+}
+
+cache_new_icons() {
+  local command
+  touch "$state_dir/icons"
+  gawk -F'\t' 'FILENAME == ARGV[1] { known[$1]; next } $1 != "needs" && $6 != "" && !($6 in known) { known[$6]; print $6 }' \
+    "$state_dir/icons" "$state_dir/rows" |
+    while read -r command; do
+      printf '%s\t%s\n' "$command" "$("$scripts_dir/window-icon" "$command")" >>"$state_dir/icons"
+    done
+}
+
+draw_changed_strips() {
+  local pane_id window_id alerts frame
+  while IFS=$'\t' read -r pane_id window_id alerts; do
+    frame="$state_dir/$pane_id.frame"
+    if [[ $alerts == 1 ]]; then
+      tmux set -w -t "$window_id" monitor-activity off \; display-message -I -t "$pane_id" \; \
+        set -wu -t "$window_id" monitor-activity <"$frame" 2>/dev/null &
+    else
+      tmux display-message -I -t "$pane_id" <"$frame" 2>/dev/null &
+    fi
+  done
+  wait
+}
+
+add_missing_strips() {
+  local window_id
+  while read -r window_id; do
+    tmux set-hook -R -t "$window_id" @vtabs_show_strip
+  done < <(gawk -F'\t' '$1 != "needs" && $5 == "" { print $2 }' "$state_dir/rows" | sort -u)
+}
+
+render() {
+  exec 8>"$state_dir/queued.lock"
+  flock -n 8 || return 0
+  exec 9>"$state_dir/drawing.lock"
+  flock 9
+  exec 8>&-
+
+  local enabled theme
+  {
+    IFS=$'\t' read -r enabled theme
+    cat >"$state_dir/rows"
+  } < <(tmux display-message -p $'#{@vtabs}\t#{@thm_fg} #{@thm_overlay_1} #{@thm_mauve} #{@thm_surface_0} #{@thm_green} #{@thm_red}' \; \
+    list-windows -a -F $'#{session_id}\t#{E:@vtabs_row}' \; \
+    list-panes -a -f '#{m/r:^(waiting|done)$,#{@claude_state}}' \
+    -F $'needs\t#{@claude_state}\t#{@claude_state_since}\t#{pane_id}\t#{window_id}\t#{session_name}\t#{E:@claude_title_full}')
+  [[ $enabled == on ]] || return 0
+  cache_new_icons
+  list_branches
+  gawk -v theme="$theme" -v state_dir="$state_dir" -f "$scripts_dir/vtabs-frames.awk" \
+    "$state_dir/icons" "$state_dir/branches" "$state_dir/rows" | draw_changed_strips
+  add_missing_strips
+}
+
+redraw() {
+  rm -f "$state_dir"/*.frame
+  render
+}
+
+repair() {
+  local window_id=$1 strip_id left_id left_width left_full width
+  IFS=' ' read -r strip_id width < <(tmux display-message -p -t "$window_id" '#{E:@vtabs_strip_id} #{@vtabs_width}')
+  [[ -n $strip_id && -n $width ]] || return 0
+  [[ $(tmux display-message -p -t "$strip_id" '#{E:@vtabs_misplaced}') == 1 ]] || return 0
+  IFS=' ' read -r left_id left_width left_full < <(
+    tmux list-panes -t "$window_id" -f '#{==:#{pane_left},0}' -F '#{pane_id} #{pane_width} #{&&:#{pane_at_top},#{pane_at_bottom}}')
+  if [[ $left_width == "$width" && $left_full == 1 ]]; then
+    tmux swap-pane -d -s "$strip_id" -t "$left_id"
+  else
+    tmux set-hook -R -t "$window_id" @vtabs_hide_strip \; set-hook -R -t "$window_id" @vtabs_show_strip
+  fi
+  redraw
+}
+
+original_binding() {
+  local table=$1 key=$2 fallback=$3 option="@vtabs_original_$2" original
+  [[ $table == root ]] || option="@vtabs_original_${table}_$key"
+  original=$(tmux show-option -gqv "$option")
+  if [[ -z $original ]]; then
+    original=$(tmux list-keys -T "$table" "$key" 2>/dev/null | sed -E "s/^bind-key +(-r +)?-T $table +$key +//; s/ \\\\; / ; /g")
+    [[ -n $original ]] || original=$fallback
+    tmux set-option -g "$option" "$original"
+  fi
+  printf '%s' "$original"
+}
+
+wrap_mouse_keys() {
+  local key action entry table
+  {
+    for entry in $wrapped_mouse_keys $silenced_mouse_keys; do
+      key=${entry%%:*}
+      action=""
+      [[ $entry == *:* ]] && action=${entry#*:}
+      printf 'bind-key -T root %s if-shell -F -t = "#{@vtabs_strip}" { %s } { %s }\n' \
+        "$key" "$action" "$(original_binding root "$key" 'send-keys -M')"
+    done
+    for table in copy-mode copy-mode-vi; do
+      printf 'bind-key -T %s MouseDragEnd1Pane if-shell -F "#{@vtabs_dragging}" { vtabs-drag-end } { %s }\n' \
+        "$table" "$(original_binding "$table" MouseDragEnd1Pane 'send-keys -X copy-pipe-and-cancel')"
+      printf 'bind-key -T %s MouseDragEnd1Border vtabs-drag-end\n' "$table"
+    done
+  } >"$state_dir/mouse.conf"
+  tmux source-file "$state_dir/mouse.conf"
+}
+
+show_strips() {
+  each_window @vtabs_show_strip
+  redraw
+}
+
+hide_strips() {
+  each_window @vtabs_hide_strip
+  rm -f "$state_dir"/*.frame
+}
+
+load() {
+  rm -f "$state_dir/icons"
+  wrap_mouse_keys
+  if [[ $(tmux show-option -gv @vtabs) == on ]]; then show_strips; else hide_strips; fi
+}
+
+toggle() {
+  if [[ $(tmux show-option -gv @vtabs) == on ]]; then
+    tmux set-option -g @vtabs off
+    hide_strips
+  else
+    tmux set-option -g @vtabs on \; set-option -gu @vtabs_paused
+    show_strips
+  fi
+}
+
+restore_width() {
+  local width
+  [[ -r $width_file ]] || return 0
+  read -r width <"$width_file"
+  [[ $width =~ ^[0-9]+$ ]] && tmux set-option -g @vtabs_width "$width"
+}
+
+adopt_width() {
+  local dragged_window=$1 strip_id width old_width smallest largest window_id
+  strip_id=$(tmux display-message -p -t "$dragged_window" '#{E:@vtabs_strip_id}')
+  [[ -n $strip_id ]] || return 0
+  read -r width old_width smallest largest < <(tmux display-message -p -t "$strip_id" \
+    '#{pane_width} #{@vtabs_width} #{@vtabs_width_min} #{@vtabs_width_max}')
+  (( width == old_width )) && return 0
+  (( width < smallest )) && width=$smallest
+  (( width > largest )) && width=$largest
+  mkdir -p "${width_file%/*}"
+  printf '%s\n' "$width" >"$width_file"
+
+  local -a batch=(set-option -g @vtabs_width "$width" \; resize-pane -t "$strip_id" -x "$width")
+  while read -r window_id; do
+    [[ $window_id == "$dragged_window" ]] && continue
+    batch+=(\; set-hook -R -t "$window_id" @vtabs_hide_strip \; set-hook -R -t "$window_id" @vtabs_show_strip)
+  done < <(tmux list-windows -a -F '#{window_id}' | sort -u)
+  tmux "${batch[@]}"
+  redraw
+}
+
+case ${1:-render} in
+  render) render ;;
+  redraw) redraw ;;
+  repair) repair "$2" ;;
+  load) load ;;
+  toggle) toggle ;;
+  click) click "$2" "$3" "$4" ;;
+  branch-check) branch_check "$2" "$3" ;;
+  restore-width) restore_width ;;
+  adopt-width) adopt_width "$2" ;;
+  pause) tmux set-option -g @vtabs_paused 1; hide_strips ;;
+  resume) tmux set-option -gu @vtabs_paused; load ;;
+esac
+exit 0
