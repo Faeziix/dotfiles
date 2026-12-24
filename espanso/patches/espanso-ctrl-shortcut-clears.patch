@@ -1,0 +1,59 @@
+diff --git a/espanso-engine/src/process/middleware/matcher.rs b/espanso-engine/src/process/middleware/matcher.rs
+index 60c43cd4..8ad22bd6 100644
+--- a/espanso-engine/src/process/middleware/matcher.rs
++++ b/espanso-engine/src/process/middleware/matcher.rs
+@@ -407,7 +407,7 @@ fn should_skip_key_event_due_to_modifier_press(modifier_state: &ModifierState) -
+     } else if cfg!(target_os = "windows") {
+         false
+     } else if cfg!(target_os = "linux") {
+-        modifier_state.is_alt_down || modifier_state.is_meta_down
++        modifier_state.is_alt_down || modifier_state.is_meta_down || modifier_state.is_ctrl_down
+     } else {
+         unreachable!()
+     }
+@@ -424,7 +424,7 @@ mod vim_tests {
+         fn process(&'a self, prev: Option<&String>, event: &MatcherEvent) -> (String, Vec<MatchResult>) {
+             let mut buffer = prev.cloned().unwrap_or_default();
+             if let MatcherEvent::Key { chars: Some(c), .. } = event {
+-                if c == " " {
++                if c == " " || c == "\u{17}" {
+                     let results = if buffer == "ab" || buffer == "uab" {
+                         vec![MatchResult {
+                             id: 1,
+@@ -516,6 +516,36 @@ mod vim_tests {
+         triggers
+     }
+ 
++    struct Ctrl(Cell<bool>);
++    impl ModifierStateProvider for Ctrl {
++        fn get_modifier_state(&self) -> ModifierState {
++            ModifierState {
++                is_ctrl_down: self.0.get(),
++                is_alt_down: false,
++                is_meta_down: false,
++                is_shift_down: false,
++            }
++        }
++    }
++
++    #[test]
++    fn ctrl_w_does_not_expand_the_word_it_deletes() {
++        let matcher = BufferMatcher;
++        let matchers: [&dyn Matcher<String>; 1] = [&matcher];
++        let ctrl = Ctrl(Cell::new(false));
++        let window = Window(None);
++        let middleware = MatcherMiddleware::new(&matchers, &Options, &ctrl, &window);
++        let mut triggers = vec![];
++        for (c, held) in [("a", false), ("b", false), ("\u{17}", true), ("a", false), ("b", false), (" ", false)] {
++            ctrl.0.set(held);
++            let k = if c == " " { key(Key::Space, Some(" ")) } else { key(Key::Other(0), Some(c)) };
++            if let EventType::MatchesDetected(d) = middleware.next(k, &mut |_| {}).etype {
++                triggers.extend(d.matches.into_iter().filter_map(|m| m.trigger));
++            }
++        }
++        assert_eq!(triggers, vec!["ab".to_string()]);
++    }
++
+     #[test]
+     fn a_mod_shortcut_ends_the_word() {
+         // "u", then Mod+a (a niri shortcut), then "ab ": "ab" matches, never "uab".

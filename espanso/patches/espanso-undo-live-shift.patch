@@ -1,0 +1,72 @@
+diff --git a/espanso-engine/src/process/default.rs b/espanso-engine/src/process/default.rs
+index 87425839..3b629d90 100644
+--- a/espanso-engine/src/process/default.rs
++++ b/espanso-engine/src/process/default.rs
+@@ -114,7 +114,10 @@ impl<'a> DefaultProcessor<'a> {
+                 Box::new(ImageResolverMiddleware::new(path_provider)),
+                 Box::new(CursorHintMiddleware::new()),
+                 Box::new(ExitMiddleware::new()),
+-                Box::new(UndoMiddleware::new(undo_enabled_provider)),
++                Box::new(UndoMiddleware::new(
++                    undo_enabled_provider,
++                    modifier_state_provider,
++                )),
+                 Box::new(ActionMiddleware::new(
+                     match_info_provider,
+                     event_sequence_provider,
+diff --git a/espanso-engine/src/process/middleware/undo.rs b/espanso-engine/src/process/middleware/undo.rs
+index 630955c9..2f510436 100644
+--- a/espanso-engine/src/process/middleware/undo.rs
++++ b/espanso-engine/src/process/middleware/undo.rs
+@@ -17,9 +17,10 @@
+  * along with espanso.  If not, see <https://www.gnu.org/licenses/>.
+  */
+ 
+-use std::cell::{Cell, RefCell};
++use std::cell::RefCell;
+ 
+ use super::super::Middleware;
++use super::matcher::ModifierStateProvider;
+ use crate::event::{
+     input::{Key, Status},
+     internal::{TextFormat, UndoEvent},
+@@ -33,16 +34,18 @@ pub trait UndoEnabledProvider {
+ pub struct UndoMiddleware<'a> {
+     undo_enabled_provider: &'a dyn UndoEnabledProvider,
+     record: RefCell<Option<InjectionRecord>>,
+-    // Local patch: only Shift+Backspace undoes an expansion, so track Shift.
+-    shift_down: Cell<bool>,
++    modifier_state_provider: &'a dyn ModifierStateProvider,
+ }
+ 
+ impl<'a> UndoMiddleware<'a> {
+-    pub fn new(undo_enabled_provider: &'a dyn UndoEnabledProvider) -> Self {
++    pub fn new(
++        undo_enabled_provider: &'a dyn UndoEnabledProvider,
++        modifier_state_provider: &'a dyn ModifierStateProvider,
++    ) -> Self {
+         Self {
+             undo_enabled_provider,
+             record: RefCell::new(None),
+-            shift_down: Cell::new(false),
++            modifier_state_provider,
+         }
+     }
+ }
+@@ -84,13 +87,13 @@ impl Middleware for UndoMiddleware<'_> {
+             // Local patch: plain Backspace only deletes. Shift+Backspace right
+             // after an expansion turns it back into the code that was typed.
+             if m_event.key == Key::Shift {
+-                self.shift_down.set(m_event.status == Status::Pressed);
+-                // Pressing Shift must not cancel the pending undo.
+                 return event;
+             }
+ 
+             if m_event.status == Status::Pressed {
+-                if m_event.key == Key::Backspace && self.shift_down.get() {
++                if m_event.key == Key::Backspace
++                    && self.modifier_state_provider.get_modifier_state().is_shift_down
++                {
+                     if let Some(record) = (*record).take() {
+                         if let (Some(trigger), Some(injected_text), Some(match_id)) =
+                             (record.trigger, record.injected_text, record.match_id)

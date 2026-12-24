@@ -13,6 +13,9 @@
 #   shift-space-literal    Shift+Space types a space that never expands
 #   vim-mode               keys pressed in vi normal mode (in kitty) never expand
 #   mod-shortcut-clears    a Mod (Super) or Alt shortcut ends the word being typed
+#   undo-live-shift        Shift+Backspace undo checks whether Shift is down now
+#   ctrl-shortcut-clears   a Ctrl shortcut (Ctrl+W) ends the word without expanding it
+#   retype-window          on Monkeytype, which blocks arrows, the space is retyped
 #
 # Needs git and cargo. Usage:
 #   ./build.sh               clone into a temp dir, build, install, restart espanso
@@ -23,7 +26,8 @@ set -eu
 COMMIT=80d9e353
 PATCHES="ctrl-backspace separator-in-place key-release-poll app-info-cache
 shift-backspace-undo typed-after-separator shift-space-literal vim-mode
-mod-shortcut-clears"
+mod-shortcut-clears undo-live-shift ctrl-shortcut-clears
+retype-window"
 
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/espanso-build.XXXXXX")

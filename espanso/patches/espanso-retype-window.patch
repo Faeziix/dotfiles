@@ -1,0 +1,419 @@
+diff --git a/espanso-engine/src/pending_input.rs b/espanso-engine/src/pending_input.rs
+index 3d3b948c..d0b09e16 100644
+--- a/espanso-engine/src/pending_input.rs
++++ b/espanso-engine/src/pending_input.rs
+@@ -22,7 +22,7 @@ use crate::event::SourceId;
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub enum KeyPress {
+     /// Typed one printable character.
+-    Char,
++    Char(char),
+     /// Anything else (Backspace, arrows, Enter...): the text can no longer be
+     /// counted on.
+     Other,
+@@ -52,9 +52,28 @@ pub fn chars_typed_after(source_id: SourceId) -> usize {
+             continue;
+         }
+         match press {
+-            KeyPress::Char => count += 1,
++            KeyPress::Char(_) => count += 1,
+             KeyPress::Other => return 0,
+         }
+     }
+     count
+ }
++
++/// The text typed from the event `source_id` on, its own character included.
++/// None when it is not known for certain.
++pub fn text_typed_since(source_id: SourceId) -> Option<String> {
++    let presses = PRESSES.lock().expect("unable to lock pending input");
++    let mut since = presses
++        .iter()
++        .skip_while(|(id, _)| *id < source_id)
++        .peekable();
++    if since.peek()?.0 != source_id {
++        return None;
++    }
++    since
++        .map(|(_, press)| match press {
++            KeyPress::Char(c) => Some(*c),
++            KeyPress::Other => None,
++        })
++        .collect()
++}
+diff --git a/espanso-engine/src/process/default.rs b/espanso-engine/src/process/default.rs
+index 3b629d90..c408ce38 100644
+--- a/espanso-engine/src/process/default.rs
++++ b/espanso-engine/src/process/default.rs
+@@ -25,7 +25,9 @@ use super::{
+         alt_code_synthesizer::AltCodeSynthesizerMiddleware,
+         cause::CauseCompensateMiddleware,
+         cursor_hint::CursorHintMiddleware,
+-        delay_modifiers::{DelayForModifierReleaseMiddleware, ModifierStatusProvider},
++        delay_modifiers::{
++            DelayForModifierReleaseMiddleware, ModifierStatusProvider, RetypeWindowProvider,
++        },
+         discard::EventsDiscardMiddleware,
+         markdown::MarkdownMiddleware,
+         match_select::MatchSelectMiddleware,
+@@ -81,6 +83,7 @@ impl<'a> DefaultProcessor<'a> {
+         notification_manager: &'a dyn NotificationManager,
+         alt_code_synth_enabled_provider: &'a dyn AltCodeSynthEnabledProvider,
+         vim_window_provider: &'a dyn VimWindowProvider,
++        retype_window_provider: &'a dyn RetypeWindowProvider,
+     ) -> Self {
+         Self {
+             event_queue: VecDeque::new(),
+@@ -127,6 +130,7 @@ impl<'a> DefaultProcessor<'a> {
+                 Box::new(NotificationMiddleware::new(notification_manager)),
+                 Box::new(DelayForModifierReleaseMiddleware::new(
+                     modifier_status_provider,
++                    retype_window_provider,
+                 )),
+             ],
+         }
+diff --git a/espanso-engine/src/process/middleware/delay_modifiers.rs b/espanso-engine/src/process/middleware/delay_modifiers.rs
+index c14e3023..8f0b9bf7 100644
+--- a/espanso-engine/src/process/middleware/delay_modifiers.rs
++++ b/espanso-engine/src/process/middleware/delay_modifiers.rs
+@@ -17,13 +17,17 @@
+  * along with espanso.  If not, see <https://www.gnu.org/licenses/>.
+  */
+ 
+-use std::cell::Cell;
++use std::cell::{Cell, RefCell};
+ use std::time::{Duration, Instant};
+ 
+ use log::{trace, warn};
+ 
+ use super::super::Middleware;
+-use crate::event::{effect::SeparatorStep, input::Key, Event, EventType};
++use crate::event::{
++    effect::{SeparatorStep, TextInjectMode, TextInjectRequest},
++    input::Key,
++    Event, EventType,
++};
+ use crate::pending_input;
+ 
+ /// Maximum time to wait for modifiers being released before
+@@ -34,6 +38,12 @@ pub trait ModifierStatusProvider {
+     fn is_any_conflicting_modifier_pressed(&self) -> bool;
+ }
+ 
++/// Local patch: tells whether the focused window ignores the arrow keys, so the
++/// separator has to be deleted and typed again instead of stepped over.
++pub trait RetypeWindowProvider {
++    fn needs_separator_retyped(&self) -> bool;
++}
++
+ /// This middleware is used to delay the injection of text until
+ /// all modifiers have been released. This is needed as otherwise,
+ /// injections might misbehave as pressed modifiers might alter
+@@ -43,13 +53,20 @@ pub struct DelayForModifierReleaseMiddleware<'a> {
+     // Local patch: characters typed after the separator before the injection
+     // began; the cursor steps over them on the way back and again on the way out.
+     typed_after_separator: Cell<usize>,
++    retype_window_provider: &'a dyn RetypeWindowProvider,
++    text_to_retype: RefCell<Option<String>>,
+ }
+ 
+ impl<'a> DelayForModifierReleaseMiddleware<'a> {
+-    pub fn new(provider: &'a dyn ModifierStatusProvider) -> Self {
++    pub fn new(
++        provider: &'a dyn ModifierStatusProvider,
++        retype_window_provider: &'a dyn RetypeWindowProvider,
++    ) -> Self {
+         Self {
+             provider,
+             typed_after_separator: Cell::new(0),
++            retype_window_provider,
++            text_to_retype: RefCell::new(None),
+         }
+     }
+ }
+@@ -84,6 +101,20 @@ impl Middleware for DelayForModifierReleaseMiddleware<'_> {
+         if let EventType::KeySequenceInject(request) = &mut event.etype {
+             match request.separator_step {
+                 SeparatorStep::Before => {
++                    let to_retype = if self.retype_window_provider.needs_separator_retyped() {
++                        pending_input::text_typed_since(event.source_id)
++                    } else {
++                        None
++                    };
++                    self.text_to_retype.replace(to_retype.clone());
++                    if let Some(text) = to_retype {
++                        request.keys.retain(|key| *key == Key::Backspace);
++                        request
++                            .keys
++                            .extend(std::iter::repeat(Key::Backspace).take(text.chars().count()));
++                        return event;
++                    }
++
+                     let extra = pending_input::chars_typed_after(event.source_id);
+                     self.typed_after_separator.set(extra);
+                     request
+@@ -91,6 +122,16 @@ impl Middleware for DelayForModifierReleaseMiddleware<'_> {
+                         .splice(0..0, std::iter::repeat(Key::ArrowLeft).take(extra));
+                 }
+                 SeparatorStep::After => {
++                    if let Some(text) = self.text_to_retype.take() {
++                        return Event::caused_by(
++                            event.source_id,
++                            EventType::TextInject(TextInjectRequest {
++                                text,
++                                force_mode: Some(TextInjectMode::Keys),
++                            }),
++                        );
++                    }
++
+                     let extra = self.typed_after_separator.take();
+                     request
+                         .keys
+@@ -130,6 +171,13 @@ mod tests {
+         }
+     }
+ 
++    struct Retype(bool);
++    impl RetypeWindowProvider for Retype {
++        fn needs_separator_retyped(&self) -> bool {
++            self.0
++        }
++    }
++
+     fn keys_after(middleware: &DelayForModifierReleaseMiddleware, id: u32, keys: Vec<Key>, step: SeparatorStep) -> Vec<Key> {
+         let event = Event::caused_by(
+             id,
+@@ -145,12 +193,17 @@ mod tests {
+     }
+ 
+     #[test]
++    fn separator_is_kept_in_order() {
++        steps_over_keys_typed_after_the_separator();
++        retypes_the_separator_where_arrows_do_nothing();
++    }
++
+     fn steps_over_keys_typed_after_the_separator() {
+-        let middleware = DelayForModifierReleaseMiddleware::new(&NoModifiers);
++        let middleware = DelayForModifierReleaseMiddleware::new(&NoModifiers, &Retype(false));
+ 
+         // "te?" then a space before the injection starts.
+-        pending_input::record(1000, KeyPress::Char); // ?
+-        pending_input::record(1001, KeyPress::Char); // space
++        pending_input::record(1000, KeyPress::Char('?')); // ?
++        pending_input::record(1001, KeyPress::Char(' ')); // space
+         let before = keys_after(
+             &middleware,
+             1000,
+@@ -165,17 +218,53 @@ mod tests {
+         assert_eq!(after, vec![Key::ArrowRight, Key::ArrowRight]);
+ 
+         // Nothing typed since: unchanged.
+-        pending_input::record(1010, KeyPress::Char);
++        pending_input::record(1010, KeyPress::Char(' '));
+         let before = keys_after(&middleware, 1010, vec![Key::ArrowLeft, Key::Backspace], SeparatorStep::Before);
+         assert_eq!(before, vec![Key::ArrowLeft, Key::Backspace]);
+         let after = keys_after(&middleware, 1010, vec![Key::ArrowRight], SeparatorStep::After);
+         assert_eq!(after, vec![Key::ArrowRight]);
+ 
+         // A Backspace since: do not guess.
+-        pending_input::record(1020, KeyPress::Char);
+-        pending_input::record(1021, KeyPress::Char);
++        pending_input::record(1020, KeyPress::Char(' '));
++        pending_input::record(1021, KeyPress::Char('a'));
+         pending_input::record(1022, KeyPress::Other);
+         let before = keys_after(&middleware, 1020, vec![Key::ArrowLeft, Key::Backspace], SeparatorStep::Before);
+         assert_eq!(before, vec![Key::ArrowLeft, Key::Backspace]);
+     }
++
++    fn retyped(middleware: &DelayForModifierReleaseMiddleware, id: u32) -> Option<String> {
++        let event = Event::caused_by(
++            id,
++            EventType::KeySequenceInject(KeySequenceInjectRequest {
++                keys: vec![Key::ArrowRight],
++                separator_step: SeparatorStep::After,
++            }),
++        );
++        match middleware.next(event, &mut |_| {}).etype {
++            EventType::TextInject(request) => Some(request.text),
++            _ => None,
++        }
++    }
++
++    fn retypes_the_separator_where_arrows_do_nothing() {
++        let middleware = DelayForModifierReleaseMiddleware::new(&NoModifiers, &Retype(true));
++        let keys = || vec![Key::ArrowLeft, Key::Backspace];
++
++        pending_input::record(2000, KeyPress::Char(' '));
++        let before = keys_after(&middleware, 2000, keys(), SeparatorStep::Before);
++        assert_eq!(before, vec![Key::Backspace; 2]);
++        assert_eq!(retyped(&middleware, 2000), Some(" ".to_string()));
++
++        pending_input::record(2010, KeyPress::Char(' '));
++        pending_input::record(2011, KeyPress::Char('f'));
++        let before = keys_after(&middleware, 2010, keys(), SeparatorStep::Before);
++        assert_eq!(before, vec![Key::Backspace; 3]);
++        assert_eq!(retyped(&middleware, 2010), Some(" f".to_string()));
++
++        pending_input::record(2020, KeyPress::Char(' '));
++        pending_input::record(2021, KeyPress::Other);
++        let before = keys_after(&middleware, 2020, keys(), SeparatorStep::Before);
++        assert_eq!(before, keys());
++        assert_eq!(retyped(&middleware, 2020), None);
++    }
+ }
+diff --git a/espanso-engine/src/process/mod.rs b/espanso-engine/src/process/mod.rs
+index 8bedb0ea..c233c8fb 100644
+--- a/espanso-engine/src/process/mod.rs
++++ b/espanso-engine/src/process/mod.rs
+@@ -35,7 +35,7 @@ pub trait Processor {
+ 
+ pub use middleware::action::{EventSequenceProvider, MatchInfoProvider};
+ pub use middleware::alt_code_synthesizer::AltCodeSynthEnabledProvider;
+-pub use middleware::delay_modifiers::ModifierStatusProvider;
++pub use middleware::delay_modifiers::{ModifierStatusProvider, RetypeWindowProvider};
+ pub use middleware::disable::DisableOptions;
+ pub use middleware::image_resolve::PathProvider;
+ pub use middleware::match_exec::MatchResolver;
+@@ -75,6 +75,7 @@ pub fn default<'a, MatcherState>(
+     notification_manager: &'a dyn NotificationManager,
+     alt_code_synth_enabled_provider: &'a dyn AltCodeSynthEnabledProvider,
+     vim_window_provider: &'a dyn VimWindowProvider,
++    retype_window_provider: &'a dyn RetypeWindowProvider,
+ ) -> impl Processor + 'a {
+     default::DefaultProcessor::new(
+         matchers,
+@@ -97,5 +98,6 @@ pub fn default<'a, MatcherState>(
+         notification_manager,
+         alt_code_synth_enabled_provider,
+         vim_window_provider,
++        retype_window_provider,
+     )
+ }
+diff --git a/espanso/src/cli/worker/engine/funnel/mod.rs b/espanso/src/cli/worker/engine/funnel/mod.rs
+index dd0dbf02..30cb0ee8 100644
+--- a/espanso/src/cli/worker/engine/funnel/mod.rs
++++ b/espanso/src/cli/worker/engine/funnel/mod.rs
+@@ -185,10 +185,14 @@ fn classify_key_press(event: &InputEvent) -> Option<espanso_engine::pending_inpu
+     match keyboard_event.key {
+         Key::Alt | Key::Control | Key::Meta | Key::Shift | Key::CapsLock | Key::NumLock => None,
+         Key::Other(_) | Key::Space => match keyboard_event.value.as_deref() {
+-            Some(value) if value.chars().count() == 1 && !value.chars().any(char::is_control) => {
+-                Some(KeyPress::Char)
++            Some(value) => {
++                let mut chars = value.chars();
++                match (chars.next(), chars.next()) {
++                    (Some(c), None) if !c.is_control() => Some(KeyPress::Char(c)),
++                    _ => Some(KeyPress::Other),
++                }
+             }
+-            _ => Some(KeyPress::Other),
++            None => Some(KeyPress::Other),
+         },
+         _ => Some(KeyPress::Other),
+     }
+diff --git a/espanso/src/cli/worker/engine/mod.rs b/espanso/src/cli/worker/engine/mod.rs
+index 34d8ac62..3b3a3ce3 100644
+--- a/espanso/src/cli/worker/engine/mod.rs
++++ b/espanso/src/cli/worker/engine/mod.rs
+@@ -76,6 +76,7 @@ pub mod dispatch;
+ pub mod funnel;
+ mod keyboard_layout_util;
+ pub mod process;
++mod retype_window;
+ mod vim_window;
+ 
+ #[allow(clippy::too_many_arguments)]
+@@ -237,6 +238,7 @@ pub fn initialize_and_spawn(
+             let notification_manager = NotificationManager::new(&*ui_remote, default_config);
+ 
+             let vim_window_adapter = vim_window::VimWindowAdapter::new(&*app_info_provider);
++            let retype_window_adapter = retype_window::RetypeWindowAdapter::new();
+ 
+             let mut processor = espanso_engine::process::default(
+                 &matchers,
+@@ -259,6 +261,7 @@ pub fn initialize_and_spawn(
+                 &notification_manager,
+                 &config_manager,
+                 &vim_window_adapter,
++                &retype_window_adapter,
+             );
+ 
+             let event_injector = EventInjectorAdapter::new(&*injector, &config_manager);
+diff --git a/espanso/src/cli/worker/engine/retype_window.rs b/espanso/src/cli/worker/engine/retype_window.rs
+new file mode 100644
+index 00000000..b2e1d848
+--- /dev/null
++++ b/espanso/src/cli/worker/engine/retype_window.rs
+@@ -0,0 +1,72 @@
++/*
++ * This file is part of espanso.
++ *
++ * Copyright (C) 2019-2021 Federico Terzi
++ *
++ * espanso is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * espanso is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with espanso.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++//! Local patch: whether the focused window needs the separator typed again.
++
++use std::io::{BufRead, BufReader, Write};
++use std::os::unix::net::UnixStream;
++use std::time::Duration;
++
++/// Starts of the window titles, when ESPANSO_RETYPE_TITLES (a comma separated
++/// list) is not set.
++const DEFAULT_TITLES: &str = "monkeytype";
++
++const NIRI_TIMEOUT: Duration = Duration::from_millis(100);
++
++pub struct RetypeWindowAdapter {
++    titles: Vec<String>,
++}
++
++impl RetypeWindowAdapter {
++    pub fn new() -> Self {
++        let titles =
++            std::env::var("ESPANSO_RETYPE_TITLES").unwrap_or_else(|_| DEFAULT_TITLES.to_string());
++        Self {
++            titles: titles
++                .split(',')
++                .map(|title| title.trim().to_lowercase())
++                .filter(|title| !title.is_empty())
++                .collect(),
++        }
++    }
++}
++
++impl espanso_engine::process::RetypeWindowProvider for RetypeWindowAdapter {
++    fn needs_separator_retyped(&self) -> bool {
++        focused_window_title().is_some_and(|title| {
++            let title = title.to_lowercase();
++            self.titles.iter().any(|start| title.starts_with(start))
++        })
++    }
++}
++
++fn focused_window_title() -> Option<String> {
++    let mut stream = UnixStream::connect(std::env::var_os("NIRI_SOCKET")?).ok()?;
++    stream.set_read_timeout(Some(NIRI_TIMEOUT)).ok()?;
++    stream.set_write_timeout(Some(NIRI_TIMEOUT)).ok()?;
++    stream.write_all(b"\"FocusedWindow\"\n").ok()?;
++
++    let mut reply = String::new();
++    BufReader::new(stream).read_line(&mut reply).ok()?;
++    let reply: serde_json::Value = serde_json::from_str(&reply).ok()?;
++    reply
++        .pointer("/Ok/FocusedWindow/title")?
++        .as_str()
++        .map(str::to_string)
++}
