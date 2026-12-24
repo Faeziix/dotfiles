@@ -8,10 +8,9 @@ alias C="z $HOME/.cache" \
 	l="z $HOME/.local" \
 	h="z $HOME" \
 	w="z $HOME/Work" \
-	u='z $(~/.scripts/cd_fzf.sh)' \
+	ff='z $(~/.scripts/cd_fzf.sh)' \
 	tu='~/.scripts/udja_proj.sh' \
 	uf="z $HOME/Work/Udja/FrontEnd" \
-	up="z $HOME/Work/Udja/psightenginebackenddjango" \
 	un="z $HOME/Work/Udja/udja-nextjs" \
 	uts="z $HOME/Work/Udja/TS" \
 	p="z $HOME/Pictures" \
@@ -55,7 +54,7 @@ alias pacman="sudo pacman --color auto"
 alias sps='sudo pacman -S'               # install
 alias spql='sudo pacman -Ql'             # Pacman Has Installed - what files where installed in a package
 alias spss='sudo pacman -Ss'              # search
-alias U='sudo pacman -Syu'             # update
+alias up='sudo pacman -Syu'             # update
 alias spr='sudo pacman -R'               # remove package but not dependencies
 alias spsrs='sudo pacman -Rs'             # remove package with unused dependencies by other softwares
 alias spsc='sudo pacman -Sc'             # remove pacman's cache
@@ -146,9 +145,15 @@ alias centerify="sh ~/.scripts/magick/centerify.sh"
 alias oc="opencode"
 
 alias x="xdg-open"
+alias xo="xdg-open"
 
 # +------+
 # | yarn |
 # +------+
 
 alias yd="yarn dev"
+
+alias cc='claude'
+alias cc2='CLAUDE_CONFIG_DIR="$HOME/.claude-admin" claude'
+alias CC='cc'
+alias CC2='cc2'
