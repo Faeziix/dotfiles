@@ -11,13 +11,14 @@ desktop, as a small pill in the top-right corner of the focused screen:
 - `GreggHints.qml` is a DMS daemon plugin. It runs the helper and draws the
   pill on the overlay layer: no focus, clicks pass through, fades after 5 s.
 
-Briefs come from `~/.config/espanso/match/gregg.yml` and are re-read within
+Briefs come from `~/.config/espanso/match/shorthand.yml` and are re-read within
 5 seconds of the file changing.
 
-What does not get a hint: briefs you used (espanso's typing is recognised and
-skipped), pasted text, words inside code or URLs (`my-government-var`,
-`example.com`), text typed while the Persian layout is active, and words
-started right after a click or arrow key (the cursor position is unknown).
+What does not get a hint: briefs you used (keyd ignores espanso's own keyboard,
+so its typing is never seen), pasted text, words inside code or URLs
+(`my-government-var`, `example.com`), and text typed while the Persian layout is
+active or expansions are switched off. If espanso has stopped, the pill says
+`espanso → not running`. A click, arrow key or shortcut starts a new word.
 
 Rebuild after editing the C file:
 

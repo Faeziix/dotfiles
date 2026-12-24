@@ -9,7 +9,7 @@
 // and the only output is the brief word that was just completed.
 //
 // Build:  cc -O2 -Wall -o gregg-watch gregg-watch.c
-// Usage:  gregg-watch [brief-file...]     (default: espanso match/gregg.yml + theory.yml)
+// Usage:  gregg-watch [brief-file...]     (default: espanso match/shorthand.yml)
 //         gregg-watch -t [brief-file...]  test mode: read typing scripts on stdin
 
 #define _GNU_SOURCE
@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/socket.h>
@@ -33,7 +34,6 @@
 #define KBD_NAME "keyd virtual keyboard"
 #define MAXCUR 8
 #define MAXPTR 16
-#define EXPECT_MS 1500           // how long espanso may take to type an expansion
 
 // ---------------------------------------------------------------- lexicon tree
 
@@ -93,6 +93,9 @@ static void insert(int root, const char *s, int b) {
         }
         n = m;
     }
+    // Same word twice (a brief and a typo fix): keep the shorter code.
+    int old = nodes[n].brief;
+    if (root == ROOT_W && old >= 0 && strlen(codes[old]) <= strlen(codes[b])) return;
     nodes[n].brief = b;
 }
 
@@ -149,7 +152,8 @@ static void read_brief_file(int i) {
         } else if (trig[0] && !strncmp(line, "  replace:", 10)) {
             int b = add_brief(strdup(clean(line + 10)), strdup(trig));
             if (b < 0) break;
-            insert(ROOT_W, words[b], b);
+            // Typo fixes (teh -> the) share the file; only hint real briefs.
+            if (strlen(codes[b]) < strlen(words[b])) insert(ROOT_W, words[b], b);
             insert(ROOT_C, codes[b], b);
             trig[0] = 0;
         }
@@ -179,12 +183,40 @@ static char buf[128];           // letters/spaces since the last hard boundary
 static int blen;
 static int pending = -1;        // brief to show if the next key ends the sentence
 
-static const char *exp_s;       // espanso expansion we're waiting to see typed
-static int exp_i, exp_done;
-static long long exp_until;
+static int live, lost;
+enum { ESP_ON, ESP_OFF, ESP_DEAD };
+
+static int espanso_state(void) {
+    static long off;
+    static int enabled = 1;
+    const char *home = getenv("HOME") ? getenv("HOME") : "";
+    char path[512], line[1024];
+    snprintf(path, sizeof path, "%s/.cache/espanso/espanso-worker.lock", home);
+    int fd = open(path, O_RDWR | O_CLOEXEC);
+    if (fd < 0) return ESP_DEAD;
+    int dead = !flock(fd, LOCK_EX | LOCK_NB);
+    close(fd);
+    if (dead) return ESP_DEAD;
+    snprintf(path, sizeof path, "%s/.cache/espanso/espanso.log", home);
+    FILE *f = fopen(path, "re");
+    if (!f) return ESP_ON;
+    struct stat st;
+    if (!fstat(fileno(f), &st) && st.st_size < off) off = 0;
+    fseek(f, off, SEEK_SET);
+    while (fgets(line, sizeof line, f)) {
+        if (strstr(line, "is_enabled = false")) enabled = 0;
+        else if (strstr(line, "is_enabled = true") || strstr(line, "using EVDEVInjector")) enabled = 1;
+    }
+    off = ftell(f);
+    fclose(f);
+    return enabled ? ESP_ON : ESP_OFF;
+}
 
 static void emit(int b) {
-    printf("%s\t%s\n", words[b], codes[b]);
+    int state = live ? espanso_state() : ESP_ON;
+    if (state == ESP_OFF) return;
+    if (state == ESP_DEAD) printf("espanso\tnot running\n");
+    else printf("%s\t%s\n", words[b], codes[b]);
     fflush(stdout);
 }
 
@@ -194,7 +226,7 @@ static void flush_held(void) {  // no phrase followed: show the word after all
 }
 
 static void reset_state(void) {
-    cur[0] = ROOT_W; ncur = 1; ccur = ROOT_C; wlen = 0; blen = 0;
+    cur[0] = ROOT_W; ncur = 1; ccur = ROOT_C; wlen = 0; blen = 0; lost = 0;
 }
 
 static void reset(void) {       // clean start of a new word
@@ -204,7 +236,7 @@ static void reset(void) {       // clean start of a new word
 
 static void desync(void) {      // lost track of the text: ignore until a space
     flush_held();
-    ncur = 0; ccur = -1; wlen = 0; blen = 0; pending = -1;
+    ncur = 0; ccur = -1; wlen = 0; blen = 0; pending = -1; lost = 1;
 }
 
 static void letter(int c) {
@@ -239,8 +271,8 @@ static void after_space(void) {  // keep phrase cursors that can take a space
         if (m && n < MAXCUR - 1) cur[n++] = m;
     }
     cur[n++] = ROOT_W;
-    ncur = n; ccur = ROOT_C; wlen = 0;
-    if (blen < (int)sizeof buf - 1) buf[blen++] = ' '; else desync();
+    ncur = n; ccur = ROOT_C; wlen = 0; lost = 0;
+    if (blen < (int)sizeof buf - 1) buf[blen++] = ' '; else reset_state();
 }
 
 static void replay(void) {       // rebuild cursors from buf after a backspace
@@ -260,27 +292,8 @@ static long long now_ms(void) {
 }
 
 // One typed character (already mapped through the US layout).
-static void typed(int c, long long now) {
-    // 1. Swallow what espanso types after one of its codes.
-    if (exp_s) {
-        if (now > exp_until) {
-            exp_s = NULL;
-        } else if (c == '\b') {
-            return;
-        } else if (!exp_done && tolower(c) == exp_s[exp_i]) {
-            if (!exp_s[++exp_i]) exp_done = 1;
-            return;
-        } else if (exp_done && !isalnum(c)) {
-            exp_s = NULL;
-            reset();
-            return;
-        } else {
-            exp_s = NULL;
-            if (exp_done) reset(); else desync();
-        }
-    }
-
-    // 2. A sentence mark is only an ending if a space or newline follows it
+static void typed(int c) {
+    // A sentence mark is only an ending if a space or newline follows it
     //    ("government." vs "example.com").
     if (pending >= 0) {
         int b = pending;
@@ -289,11 +302,11 @@ static void typed(int c, long long now) {
     }
 
     if (isalpha(c) || c == '\'') {
-        if (ncur || ccur >= 0) letter(tolower(c));
+        if (!lost) letter(tolower(c));
         return;
     }
     if (c == '\b') {
-        if (blen) { blen--; replay(); } else desync();
+        if (blen) { blen--; replay(); } else reset();
         return;
     }
 
@@ -302,14 +315,14 @@ static void typed(int c, long long now) {
     // means no phrase is coming, so the held word is shown now.
     if (b >= 0 && strchr(words[b], ' ')) held = -1; else flush_held();
     if (code >= 0 && (c == ' ' || c == '\n' || c == '\t' || strchr(".,;:!?\")", c))) {
-        // A code: espanso will now delete it and type the full word.
-        exp_s = words[code]; exp_i = 0; exp_done = 0; exp_until = now + EXPECT_MS;
         reset();
         return;
     }
     if (c == ' ') {
-        if (b >= 0 && !strchr(words[b], ' ') && child(node, 27)) held = b;   // wait one word
-        else if (b >= 0) emit(b);
+        // Show the word now, even if it can start a phrase: with thousands of
+        // phrases, waiting for the next word delayed most hints. A completed
+        // phrase then replaces the pill.
+        if (b >= 0) emit(b);
         after_space();
     } else if (c == '\n' || c == '\t' || c == '"' || c == ')' || c == '(') {
         if (b >= 0) emit(b);
@@ -351,7 +364,7 @@ static int keychar(int code, int shift) {
 
 static int shift_held, mod_held;      // bit per side
 
-static void key_event(int code, int value, long long now) {
+static void key_event(int code, int value) {
     int bit = 0;
     switch (code) {
     case KEY_LEFTSHIFT: case KEY_RIGHTSHIFT:
@@ -366,16 +379,13 @@ static void key_event(int code, int value, long long now) {
     }
     if (value == 0) return;                            // key release
     if (mod_held) {
-        exp_s = NULL;
-        // Ctrl+W / Ctrl+Backspace delete back to a word start: keep tracking.
-        // Any other shortcut may move the cursor anywhere.
-        int ctrl = mod_held & (1 << (KEY_LEFTCTRL & 15) | 1 << (KEY_RIGHTCTRL & 15));
-        if (ctrl && (code == KEY_W || code == KEY_BACKSPACE)) reset(); else desync();
+        pending = -1;
+        reset();
         return;
     }
     int c = keychar(code, shift_held != 0);
-    if (!c) { exp_s = NULL; desync(); return; }
-    typed(c, now);
+    if (!c) { pending = -1; reset(); return; }
+    typed(c);
 }
 
 // ---------------------------------------------------------------- test mode
@@ -384,30 +394,28 @@ static void key_event(int code, int value, long long now) {
 
 static void test_mode(void) {
     char line[1024];
-    long long t = 0;
     reset();
     while (fgets(line, sizeof line, stdin)) {
         char *p;
-        long gap = strtol(line, &p, 10);
+        strtol(line, &p, 10);
         if (*p == ' ') p++;
         p[strcspn(p, "\n")] = 0;
         printf("> %s\n", p);
         fflush(stdout);
         for (; *p; p++) {
-            t += gap;
             int c = (unsigned char)*p;
             if (c == '\\' && p[1]) {
                 p++;
                 if (*p == 'b') c = '\b';
                 else if (*p == 'n') c = '\n';
-                else if (*p == 'x' || *p == 'c') { exp_s = NULL; desync(); continue; }
-                else if (*p == 'w') { exp_s = NULL; reset(); continue; }   // Ctrl+W
+                else if (*p == 'x' || *p == 'c') { pending = -1; reset(); continue; }
+                else if (*p == 'w') { reset(); continue; }   // Ctrl+W
             }
             if (c != '\b' && c != '\n' && c != '\t' && c != ' ' && !isalpha(c) && c != '\'' &&
                 !strchr(".,;:!?\"()-_/0123456789", c)) { desync(); continue; }
-            typed(c, t);
+            typed(c);
         }
-        t += 5000;                                     // lines are far apart
+        reset();
     }
 }
 
@@ -485,23 +493,22 @@ static void read_layout(void) {
         ll = rest;
     }
     if (ll >= sizeof lb - 1) ll = 0;                    // runaway line: drop it
-    if (layout_idx != 0) { exp_s = NULL; desync(); }
+    if (layout_idx != 0) { pending = -1; reset(); }
 }
 
 int main(int argc, char **argv) {
     int test = argc > 1 && !strcmp(argv[1], "-t");
-    static char d1[512], d2[512];
+    static char d1[512];
     const char *home = getenv("HOME") ? getenv("HOME") : "";
     for (int i = 1 + test; i < argc && nfiles < MAXFILES; i++) files[nfiles++] = argv[i];
     if (!nfiles) {
-        snprintf(d1, sizeof d1, "%s/.config/espanso/match/gregg.yml", home);
-        snprintf(d2, sizeof d2, "%s/.config/espanso/match/theory.yml", home);
+        snprintf(d1, sizeof d1, "%s/.config/espanso/match/shorthand.yml", home);
         files[nfiles++] = d1;
-        files[nfiles++] = d2;
     }
     if (load_briefs() <= 0) { fprintf(stderr, "gregg-watch: no briefs in %s\n", files[0]); return 1; }
     if (test) { test_mode(); return 0; }
 
+    live = 1;
     signal(SIGPIPE, SIG_DFL);                           // shell gone: exit quietly
     reset();
     start_layout_stream();
@@ -530,7 +537,7 @@ int main(int argc, char **argv) {
             ssize_t r;
             while ((r = read(pf[i].fd, ev, sizeof ev)) > 0)
                 for (size_t j = 0; j < (size_t)r / sizeof *ev; j++)
-                    if (ev[j].type == EV_KEY && ev[j].value == 1) { exp_s = NULL; desync(); }
+                    if (ev[j].type == EV_KEY && ev[j].value == 1) { pending = -1; reset(); }
             if (r < 0 && errno == ENODEV) { close(kbd_fd); kbd_fd = -1; }  // replug: rescan all
         }
         if (kbd_fd >= 0 && pf[0].revents) {
@@ -539,7 +546,7 @@ int main(int argc, char **argv) {
             while ((r = read(kbd_fd, ev, sizeof ev)) > 0)
                 for (size_t j = 0; j < (size_t)r / sizeof *ev; j++)
                     if (ev[j].type == EV_KEY && layout_idx == 0)
-                        key_event(ev[j].code, ev[j].value, now);
+                        key_event(ev[j].code, ev[j].value);
             if (r < 0 && errno != EAGAIN) { close(kbd_fd); kbd_fd = -1; }
         }
     }
