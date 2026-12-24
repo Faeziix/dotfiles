@@ -4,13 +4,11 @@ binds {
   Mod+W hotkey-overlay-title="Open a Browser: Zen Browser" { spawn "zen-browser"; }
   Mod+D hotkey-overlay-title="Application Launcher" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
   Mod+E hotkey-overlay-title="Run an Application: Dolphine File Manager" { spawn "dolphin"; }
+  Mod+F4 hotkey-overlay-title="Toggle Espanso Expansions" { spawn-sh "~/.config/niri/scripts/shorthand-toggle"; }
   Mod+Alt+L hotkey-overlay-title="Lock Screen" { spawn "dms" "ipc" "call" "lock" "lock"; }
   Mod+F1 hotkey-overlay-title="Launch Pulse Mixer" { spawn-sh "kitty --class kitty-pulsemixer -e pulsemixer"; }
   Mod+F2 hotkey-overlay-title="Launch Guvcview" { spawn "guvcview"; }
   Mod+F3 hotkey-overlay-title="Launch Brightness Control" { spawn-sh "kitty --class kitty-brightness-control -e brightness-control"; }
-  Mod+F4 hotkey-overlay-title="Launch OCR" {
-    spawn-sh "tmp=$(mktemp /tmp/ocrshot.XXXXXX.png); niri msg action screenshot -p false --path \"$tmp\"; while [ ! -s \"$tmp\" ]; do sleep 0.05; done; magick \"$tmp\" -resize 300% -type Grayscale -contrast-stretch 0% -sharpen 0x1.0 \"$tmp\"; tesseract \"$tmp\" stdout -l eng --oem 1 --psm 3 --dpi 300 2>/dev/null | wl-copy; rm -- \"$tmp\""
-  }
   Mod+Shift+B hotkey-overlay-title="Launch Blueman Manager" { spawn "blueman-manager"; }
   Mod+N hotkey-overlay-title="Launch Neovim" { spawn-sh "kitty -e nvim -c VimwikiIndex -c 'cd ~/vimwiki/'"; }
   Mod+Apostrophe hotkey-overlay-title="Launch Bc Calculator" { spawn-sh "kitty --class kitty-bc-calculator -e bc -lq ~/.config/bc/calc.b"; }
