@@ -61,8 +61,6 @@ binds {
   Mod+Ctrl+End  { move-column-to-last; }
 
   Mod+G  { focus-monitor-next; }
-  Mod+Alt+P { power-off-monitors; }
-
 
   Mod+Shift+H     { move-column-to-monitor-left; }
   Mod+Shift+Semicolon     { move-column-to-monitor-right; }
