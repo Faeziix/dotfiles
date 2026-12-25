@@ -49,13 +49,15 @@ function at(line) {
   return "\033[" line ";1H\033[K"
 }
 
-function header(row, width, above,    others, out) {
-  others = (sessions > 1) ? "+" (sessions - 1) : ""
-  out = at(above + 1) sgr_colour(38, green) "  " sgr_colour(38, bright) "\033[1m" cut(session_name[row], width - 5 - length(others)) "\033[22m"
-  out = out sgr_colour(38, muted) sprintf("\033[%dG%s", width - length(others), others)
-  out = out at(above + 2)
-  if (branch[folder[row]] != "") out = out sgr_colour(38, accent) "  " sgr_colour(38, muted) "\033[3m" cut(branch[folder[row]], width - 4)
-  return out "\033[0m" at(above + 3)
+function window_start(total, room, chosen,    first) {
+  if (total <= room) return 1
+  first = chosen - int(room / 2)
+  if (first > total - room + 1) first = total - room + 1
+  return (first < 1) ? 1 : first
+}
+
+function session_line(own, line, width) {
+  return at(line - 1) at(line) sgr_colour(38, green) "  " sgr_colour(38, bright) "\033[1m" cut(session_name[own], width - 4) "\033[0m"
 }
 
 function needs_rows(own,    i, count) {
@@ -72,7 +74,6 @@ function needs_section(own, height, width, shown, total,    i, line, out, glyph,
   hint = (width - length(heading) >= 10) ? "Alt+a" : ""
   out = at(line - 1) "\033[" line ";1H" sgr_colour(48, tally["waiting"] ? red : green) sgr_colour(38, dark) "\033[1m"
   out = out sprintf(" %s%*s ", heading, width - 2 - length(heading), hint) "\033[0m"
-  targets = ""
   for (i = 1; i <= needs && drawn_rows < shown; i++) {
     if (need_window[i] == window[own]) continue
     drawn_rows++
@@ -88,29 +89,20 @@ function needs_section(own, height, width, shown, total,    i, line, out, glyph,
   return out "\033[0m"
 }
 
-function frame_for(session, own, height, width,    total, first, last, room, line, row, i, out, top, waiting, shown, footer, above) {
+function frame_for(session, own, height, width,    total, first, last, room, line, row, i, out, waiting, shown, bottom, above) {
   total = size[session]
   targets = ""
-  top = (height >= 12) ? 3 : 0
-  waiting = needs_rows(own)
-  shown = waiting
-  if (shown > int(height / 4)) shown = int(height / 4)
-  if (!top) shown = 0
-  footer = shown ? shown + 2 : 0
-  room = height - top - footer
-  first = 1
-  last = total
-  if (total > room) {
-    first = position[own] - int(room / 2)
-    if (first > total - room + 1) first = total - room + 1
-    if (first < 1) first = 1
-    last = first + room - 1
+  if (height >= 12) {
+    waiting = needs_rows(own)
+    shown = (waiting > int(height / 4)) ? int(height / 4) : waiting
   }
+  bottom = height - (shown ? shown + 2 : 0)
+  room = bottom - (height >= 12 ? 2 : 0)
+  first = window_start(total, room, position[own])
+  last = (total > room) ? first + room - 1 : total
   out = "\033[?25l\033[?7l\033[0m"
   above = room - (last - first + 1)
   for (line = 1; line <= above; line++) out = out at(line)
-  if (top) out = out header(own, width, above)
-  line = above + top + 1
   for (i = first; i <= last; i++) {
     row = member[session, i]
     out = out "\033[" line++ ";1H"
@@ -118,6 +110,7 @@ function frame_for(session, own, height, width,    total, first, last, room, lin
     else if (i == last && last < total && row != own) out = out hidden_row(row, total - last + 1, "↓")
     else out = out tab_row(row, row == own, width)
   }
+  if (height >= 12) out = out session_line(own, bottom, width)
   if (shown) out = out needs_section(own, height, width, shown, waiting)
   return out
 }
@@ -130,8 +123,6 @@ BEGIN {
 
 FILENAME == ARGV[1] { icon[$1] = $2; next }
 
-FILENAME == ARGV[2] { branch[$1] = $2; next }
-
 $1 == "needs" {
   key = sprintf("%d %015d %06d", $2 != "waiting", $3, ++unsorted)
   need_line[key] = $0
@@ -141,7 +132,6 @@ $1 == "needs" {
 {
   row = ++rows
   session = $1
-  if (!(session in size)) sessions++
   window[row] = $2
   number[row] = $3
   alerts[row] = $4
@@ -155,7 +145,6 @@ $1 == "needs" {
   suffix[row] = ansi_from_tmux_style($9)
   suffix_width[row] = $10
   session_name[row] = base_name($11)
-  folder[row] = $12
   session_of[row] = session
   position[row] = ++size[session]
   member[session, position[row]] = row
@@ -178,8 +167,6 @@ END {
     side = state_dir "/" strip_pane[row]
     printf "%s", targets > (side ".targets")
     close(side ".targets")
-    print branch[folder[row]] > (side ".branch")
-    close(side ".branch")
     path = state_dir "/" strip_pane[row] ".frame"
     previous = ""
     if ((getline previous < path) > 0 && previous == frame) { close(path); continue }

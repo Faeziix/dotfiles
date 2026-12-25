@@ -20,48 +20,15 @@ each_window() {
   (( ${#batch[@]} == 0 )) || tmux "${batch[@]}"
 }
 
-branch_of() {
-  local folder=$1 git_dir head
-  branch=""
-  while [[ $folder == /* && ! -e $folder/.git ]]; do folder=${folder%/*}; done
-  [[ $folder == /* ]] || return 0
-  git_dir=$folder/.git
-  if [[ -f $git_dir ]]; then
-    read -r _ git_dir <"$git_dir"
-    [[ $git_dir == /* ]] || git_dir=$folder/$git_dir
-  fi
-  read -r head 2>/dev/null <"$git_dir/HEAD" || return 0
-  if [[ $head == "ref: refs/heads/"* ]]; then branch=${head#ref: refs/heads/}; else branch=${head:0:7}; fi
-}
-
-list_branches() {
-  local folder branch
-  while IFS= read -r folder; do
-    branch_of "$folder"
-    printf '%s\t%s\n' "$folder" "$branch"
-  done < <(gawk -F'\t' '$1 != "needs" && !seen[$12]++ { print $12 }' "$state_dir/rows") >"$state_dir/branches"
-}
-
-branch_check() {
-  local folder=$1 strip_id=$2 branch shown=""
-  branch_of "$folder"
-  [[ -r $state_dir/$strip_id.branch ]] && IFS= read -r shown <"$state_dir/$strip_id.branch"
-  [[ $branch == "$shown" ]] || render
-}
-
 tick() {
-  local strip_id folder
   [[ -n $(tmux list-clients -F x) ]] || return 0
   "$scripts_dir/../plugins/tmux-continuum/scripts/continuum_save.sh" >/dev/null 2>&1
-  while IFS=$'\t' read -r strip_id folder; do
-    [[ -n $strip_id ]] && branch_check "$folder" "$strip_id"
-  done < <(tmux list-windows -a -f '#{&&:#{window_active},#{session_attached}}' -F $'#{E:@vtabs_strip_id}\t#{pane_current_path}')
 }
 
 click() {
-  local strip_id=$1 row=$2 client_name=$3 target_row pane_id
-  while read -r target_row pane_id; do
-    [[ $target_row == "$row" ]] && exec "$scripts_dir/claude-focus-pane" "$pane_id" "$client_name"
+  local strip_id=$1 row=$2 client_name=$3 target_row target
+  while read -r target_row target; do
+    [[ $target_row == "$row" ]] && exec "$scripts_dir/claude-focus-pane" "$target" "$client_name"
   done <"$state_dir/$strip_id.targets"
 }
 
@@ -113,9 +80,8 @@ render() {
     -F $'needs\t#{@claude_state}\t#{@claude_state_since}\t#{pane_id}\t#{window_id}\t#{session_name}\t#{E:@claude_title_full}')
   [[ $enabled == on ]] || return 0
   cache_new_icons
-  list_branches
   gawk -v theme="$theme" -v state_dir="$state_dir" -f "$scripts_dir/vtabs-frames.awk" \
-    "$state_dir/icons" "$state_dir/branches" "$state_dir/rows" | draw_changed_strips
+    "$state_dir/icons" "$state_dir/rows" | draw_changed_strips
   add_missing_strips
 }
 
