@@ -1,30 +1,30 @@
 /* DMS Matugen Zen Browser Theme */
 :root {
-  --zen-primary-color: #204876 !important;
-  --toolbarbutton-icon-fill: #a4c9fe !important;
-  --toolbar-field-color: #e1e2e9 !important;
-  --tab-selected-textcolor: #a4c9fe !important;
-  --toolbar-color: #e1e2e9 !important;
-  --arrowpanel-color: #e1e2e9 !important;
+  --zen-primary-color: #174974 !important;
+  --toolbarbutton-icon-fill: #9fcafc !important;
+  --toolbar-field-color: #e1e2e8 !important;
+  --tab-selected-textcolor: #9fcafc !important;
+  --toolbar-color: #e1e2e8 !important;
+  --arrowpanel-color: #e1e2e8 !important;
   --arrowpanel-background: #1d2024 !important;
-  --sidebar-text-color: #e1e2e9 !important;
-  --zen-main-browser-background: #111318 !important;
-  --zen-main-browser-background-toolbar: #111318 !important;
+  --sidebar-text-color: #e1e2e8 !important;
+  --zen-main-browser-background: #101418 !important;
+  --zen-main-browser-background-toolbar: #101418 !important;
 }
 
 /* Zen popups use --arrowpanel-background, but text comes from --panel-text-color (MenuText). */
 menupopup,
 panel {
-  --panel-text-color: #e1e2e9 !important;
+  --panel-text-color: #e1e2e8 !important;
 }
 
 #zen-browser-background {
-  --zen-main-browser-background: #111318 !important;
+  --zen-main-browser-background: #101418 !important;
   --zen-background-opacity: 1 !important;
 }
 
 #zen-toolbar-background {
-  --zen-main-browser-background-toolbar: #111318 !important;
+  --zen-main-browser-background-toolbar: #101418 !important;
   --zen-background-opacity: 1 !important;
 }
 
@@ -37,7 +37,7 @@ panel {
 }
 
 #TabsToolbar {
-  background-color: #111318 !important;
+  background-color: #101418 !important;
 }
 
 .urlbar-background {
@@ -45,12 +45,12 @@ panel {
 }
 
 .urlbar-input::selection {
-  color: #00315d !important;
-  background-color: #a4c9fe !important;
+  color: #003257 !important;
+  background-color: #9fcafc !important;
 }
 
 .urlbarView-url {
-  color: #c3c6cf !important;
+  color: #c2c7cf !important;
 }
 
 toolbar .toolbarbutton-1 {
@@ -61,24 +61,24 @@ toolbar .toolbarbutton-1 {
         .toolbarbutton-text,
         .toolbarbutton-badge-stack
       ) {
-      fill: #a4c9fe
+      fill: #9fcafc
     }
   }
 }
 
 .identity-color-blue {
-  --identity-tab-color: #b2d1ff !important;
-  --identity-icon-color: #b2d1ff !important;
+  --identity-tab-color: #afd3ff !important;
+  --identity-icon-color: #afd3ff !important;
 }
 
 .identity-color-turquoise {
-  --identity-tab-color: #a4c9fe !important;
-  --identity-icon-color: #a4c9fe !important;
+  --identity-tab-color: #9fcafc !important;
+  --identity-icon-color: #9fcafc !important;
 }
 
 .identity-color-green {
-  --identity-tab-color: #a5ffb2 !important;
-  --identity-icon-color: #a5ffb2 !important;
+  --identity-tab-color: #a5ffb1 !important;
+  --identity-icon-color: #a5ffb1 !important;
 }
 
 .identity-color-yellow {
@@ -97,33 +97,33 @@ toolbar .toolbarbutton-1 {
 }
 
 .identity-color-pink {
-  --identity-tab-color: #bfd9ff !important;
-  --identity-icon-color: #bfd9ff !important;
+  --identity-tab-color: #bddbff !important;
+  --identity-icon-color: #bddbff !important;
 }
 
 .identity-color-purple {
-  --identity-tab-color: #204876 !important;
-  --identity-icon-color: #204876 !important;
+  --identity-tab-color: #174974 !important;
+  --identity-icon-color: #174974 !important;
 }
 
 #zen-appcontent-navbar-container {
-  background-color: #111318 !important;
+  background-color: #101418 !important;
 }
 
 #PanelUI-menu-button .toolbarbutton-icon,
 #downloads-button .toolbarbutton-icon,
 #unified-extensions-button .toolbarbutton-icon {
-  fill: #a4c9fe !important;
-  color: #a4c9fe !important;
+  fill: #9fcafc !important;
+  color: #9fcafc !important;
 }
 
 #PanelUI-menu-button .toolbarbutton-badge-stack,
 #downloads-button .toolbarbutton-badge-stack,
 #unified-extensions-button .toolbarbutton-badge-stack {
-  fill: #a4c9fe !important;
-  color: #a4c9fe !important;
+  fill: #9fcafc !important;
+  color: #9fcafc !important;
 }
 
 toolbar .toolbarbutton-1 > .toolbarbutton-icon {
-  fill: #a4c9fe !important;
+  fill: #9fcafc !important;
 }
