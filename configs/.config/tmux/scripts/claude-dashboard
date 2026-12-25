@@ -100,7 +100,7 @@ open_dashboard() {
     --ansi --delimiter=$'\t' --with-nth=2.. --tiebreak=index \
     --header='enter jump · ctrl-x kill · ctrl-r refresh · alt-o close' \
     --preview="'$script_path' --preview {1}" \
-    --preview-window='down,60%,border-top' \
+    --preview-window='up,60%,border-bottom' \
     --bind="ctrl-x:execute('$script_path' --kill {1})+reload('$script_path' --list)" \
     --bind="ctrl-r:reload('$script_path' --list)" \
     --bind='alt-o:abort') || return 0

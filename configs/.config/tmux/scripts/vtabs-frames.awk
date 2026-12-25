@@ -24,7 +24,7 @@ function fitted_name(row, width,    room) {
 
 function tab_row(row, selected, width,    text, blank) {
   blank = sprintf("%" width "s", "")
-  text = selected ? sgr_colour(48, surface) sgr_colour(38, accent) : sgr_colour(38, muted)
+  text = selected ? sgr_colour(48, surface) sgr_colour(38, accent) : sgr_colour(38, tab)
   text = text blank "\r" (selected ? "▌\033[1m" : " ") sprintf("%2d ", number[row])
   if (selected) text = text sgr_colour(38, bright)
   text = text icon[program[row]] " " fitted_name(row, width) "\033[22m"
@@ -32,7 +32,7 @@ function tab_row(row, selected, width,    text, blank) {
 }
 
 function hidden_row(row, hidden, arrow) {
-  return sgr_colour(38, muted) sprintf(" %2d %s %d more", number[row], arrow, hidden) "\033[0m\033[K"
+  return sgr_colour(38, muted) "\033[3m" sprintf(" %2d %s %d more", number[row], arrow, hidden) "\033[0m\033[K"
 }
 
 function cut(text, room) {
@@ -49,13 +49,13 @@ function at(line) {
   return "\033[" line ";1H\033[K"
 }
 
-function header(row, width,    others, out) {
+function header(row, width, above,    others, out) {
   others = (sessions > 1) ? "+" (sessions - 1) : ""
-  out = at(1) sgr_colour(38, green) "  " sgr_colour(38, bright) "\033[1m" cut(session_name[row], width - 5 - length(others)) "\033[22m"
+  out = at(above + 1) sgr_colour(38, green) "  " sgr_colour(38, bright) "\033[1m" cut(session_name[row], width - 5 - length(others)) "\033[22m"
   out = out sgr_colour(38, muted) sprintf("\033[%dG%s", width - length(others), others)
-  out = out at(2)
-  if (branch[folder[row]] != "") out = out sgr_colour(38, accent) "  " sgr_colour(38, muted) cut(branch[folder[row]], width - 4)
-  return out "\033[0m" at(3)
+  out = out at(above + 2)
+  if (branch[folder[row]] != "") out = out sgr_colour(38, accent) "  " sgr_colour(38, muted) "\033[3m" cut(branch[folder[row]], width - 4)
+  return out "\033[0m" at(above + 3)
 }
 
 function needs_rows(own,    i, count) {
@@ -82,13 +82,13 @@ function needs_section(own, height, width, shown, total,    i, line, out, glyph,
     place = (need_session[i] == session_name[own] || need_title[i] == need_session[i]) ? "" : need_session[i]
     room = width - 5 - length(title)
     out = out at(line) " " glyph " " sgr_colour(38, bright) title
-    if (place != "" && room >= 5) out = out " " sgr_colour(38, muted) cut(place, room)
+    if (place != "" && room >= 5) out = out " " sgr_colour(38, muted) "\033[3m" cut(place, room) "\033[23m"
     targets = targets (line - 1) " " need_pane[i] "\n"
   }
   return out "\033[0m"
 }
 
-function frame_for(session, own, height, width,    total, first, last, room, line, row, i, out, top, waiting, shown, footer) {
+function frame_for(session, own, height, width,    total, first, last, room, line, row, i, out, top, waiting, shown, footer, above) {
   total = size[session]
   targets = ""
   top = (height >= 12) ? 3 : 0
@@ -107,8 +107,10 @@ function frame_for(session, own, height, width,    total, first, last, room, lin
     last = first + room - 1
   }
   out = "\033[?25l\033[?7l\033[0m"
-  if (top) out = out header(own, width)
-  line = top + 1
+  above = room - (last - first + 1)
+  for (line = 1; line <= above; line++) out = out at(line)
+  if (top) out = out header(own, width, above)
+  line = above + top + 1
   for (i = first; i <= last; i++) {
     row = member[session, i]
     out = out "\033[" line++ ";1H"
@@ -116,7 +118,6 @@ function frame_for(session, own, height, width,    total, first, last, room, lin
     else if (i == last && last < total && row != own) out = out hidden_row(row, total - last + 1, "↓")
     else out = out tab_row(row, row == own, width)
   }
-  for (; line <= height - footer; line++) out = out at(line)
   if (shown) out = out needs_section(own, height, width, shown, waiting)
   return out
 }
@@ -124,7 +125,7 @@ function frame_for(session, own, height, width,    total, first, last, room, lin
 BEGIN {
   FS = "\t"
   split(theme, t, " ")
-  bright = t[1]; muted = t[2]; accent = t[3]; surface = t[4]; green = t[5]; red = t[6]; dark = t[7]
+  bright = t[1]; muted = t[2]; accent = t[3]; surface = t[4]; green = t[5]; red = t[6]; dark = t[7]; tab = t[8]
 }
 
 FILENAME == ARGV[1] { icon[$1] = $2; next }
