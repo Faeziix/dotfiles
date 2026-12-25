@@ -3,6 +3,8 @@
 # Row: state icon (red waiting, yellow working, green done, dim idle), state and how
 # long, project and window number, Claude's task title, then the last prompt.
 # Preview = the pane's screen.
+# alt-1 to alt-9 pick that option in a waiting Claude's question, alt-n says no (Escape),
+# alt-r types a reply to one that is not waiting.
 # Enter jumps to the pane, ctrl-x kills it (y/N), ctrl-r refreshes, Alt+o again closes it (toggle).
 set -uo pipefail
 
@@ -11,6 +13,7 @@ script_dir=$(dirname "$script_path")
 source "$script_dir/fzf-style.sh"
 
 claude_icon=$("$script_dir/window-icon" claude)
+default_header='enter jump · alt-1..9 pick option · alt-n no · alt-r reply · ctrl-x kill · ctrl-r refresh'
 icon_spacer=$' '
 field_separator=$'\x1f'
 
@@ -85,6 +88,60 @@ kill_claude_pane() {
   tmux kill-pane -t "$pane_id"
 }
 
+answer_result() {
+  if [[ -n ${1:-} ]]; then
+    printf 'change-header(%s)' "$1"
+  else
+    sleep 0.6
+    printf "change-header(%s)+reload('%s' --list)+refresh-preview" "$default_header" "$script_path"
+  fi
+}
+
+pane_state() { tmux display -p -t "$1" '#{@claude_state}' 2>/dev/null; }
+
+choose_option() {
+  local pane_id=$1 key=$2
+  if [[ $(pane_state "$pane_id") != waiting ]]; then
+    answer_result "This Claude is not asking anything. alt-r sends it a message."
+    return
+  fi
+  tmux send-keys -t "$pane_id" "$key"
+  answer_result
+}
+
+vim_normal_mode() {
+  [[ $(jq -r '.editorMode // empty' "$HOME/.claude/settings.json" 2>/dev/null) == vim ]] || return 1
+  ! tmux capture-pane -p -t "$1" | grep -q -- '-- INSERT --'
+}
+
+reply_to_claude() {
+  local pane_id=$1 reply
+  if [[ $(pane_state "$pane_id") == waiting ]]; then
+    printf '\n  This Claude is asking a question. Pick an option with alt-1 to alt-9, or alt-n for no.\n  Press any key to go back. '
+    read -rsn1
+    return
+  fi
+  printf '\033[?7l'
+  FZF_PREVIEW_LINES=$(( $(tput lines) - 4 )) preview_pane "$pane_id"
+  printf '\033[0m\033[?7h'
+  printf '\n  Reply, then enter. Leave it empty to cancel.\n'
+  read -re -p '  > ' reply || return 0
+  [[ -n ${reply//[[:space:]]/} ]] || return 0
+  if [[ $(pane_state "$pane_id") == waiting ]]; then
+    printf '  Not sent: this Claude just asked a question. Press any key to go back. '
+    read -rsn1
+    return
+  fi
+  if vim_normal_mode "$pane_id"; then
+    tmux send-keys -t "$pane_id" i
+    sleep 0.2
+  fi
+  tmux send-keys -t "$pane_id" -l -- "$reply"
+  sleep 0.3
+  tmux send-keys -t "$pane_id" Enter
+  sleep 0.6
+}
+
 open_dashboard() {
   local origin_client
   origin_client=$(tmux show -gv @picker_origin_client 2>/dev/null)
@@ -95,10 +152,15 @@ open_dashboard() {
   fi
 
   build_fzf_style
-  local choice
+  local choice option
+  local -a option_binds=(--bind="alt-n:transform('$script_path' --choose {1} Escape)")
+  for option in {1..9}; do
+    option_binds+=(--bind="alt-$option:transform('$script_path' --choose {1} $option)")
+  done
   choice=$(printf '%s\n' "$rows" | FZF_DEFAULT_OPTS="" fzf "${FZF_STYLE[@]}" \
     --ansi --delimiter=$'\t' --with-nth=2.. --tiebreak=index \
-    --header='enter jump · ctrl-x kill · ctrl-r refresh · alt-o close' \
+    --header="$default_header" "${option_binds[@]}" \
+    --bind="alt-r:execute('$script_path' --reply {1})+reload('$script_path' --list)+refresh-preview" \
     --preview="'$script_path' --preview {1}" \
     --preview-window='up,60%,border-bottom' \
     --bind="ctrl-x:execute('$script_path' --kill {1})+reload('$script_path' --list)" \
@@ -112,6 +174,8 @@ open_dashboard() {
 case ${1:-} in
   --list) list_claude_panes ;;
   --preview) preview_pane "${2:-}" ;;
+  --choose) choose_option "${2:-}" "${3:-}" ;;
+  --reply) reply_to_claude "${2:-}" ;;
   --kill) kill_claude_pane "${2:-}" ;;
   *) open_dashboard ;;
 esac
