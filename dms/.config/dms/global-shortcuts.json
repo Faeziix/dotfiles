@@ -14,6 +14,41 @@
           ]
         }
       ]
+    },
+    {
+      "id": "com.github.wwmm.easyeffects",
+      "shortcuts": [
+        {
+          "id": "global bypass",
+          "description": "Toggle global bypass",
+          "triggers": [
+            "Super+Ctrl+E"
+          ],
+          "preferred": [
+            "Super+Ctrl+E"
+          ]
+        },
+        {
+          "id": "microphone monitoring",
+          "description": "Toggle microphone monitoring",
+          "triggers": [
+            "Super+Ctrl+I"
+          ],
+          "preferred": [
+            "Super+Ctrl+I"
+          ]
+        },
+        {
+          "id": "audio sharing",
+          "description": "Toggle audio sharing",
+          "triggers": [
+            "Super+Ctrl+O"
+          ],
+          "preferred": [
+            "Super+Ctrl+O"
+          ]
+        }
+      ]
     }
   ]
 }
