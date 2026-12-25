@@ -455,7 +455,7 @@ def grid(spec, codes):
         out.append("  " + "   ".join(f"{x:18}" for x in items[i:i + 4]).rstrip())
     out.append("")
     ex = [("i", "d", True, "know"), ("w", "c", False, "see"), ("it", "sl", False, "be"),
-          ("ty", "h", False, "create"), ("i", "b", False, "work"), ("y", "wd", True, "need")]
+          ("y", "h", False, "create"), ("i", "b", False, "work"), ("u", "wd", True, "need")]
     out.append("examples")
     for pc, hc, n, v in ex:
         p, h, info = spec["pronouns"][pc], spec["helpers"][hc], spec["verbs"][v]

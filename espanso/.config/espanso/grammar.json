@@ -4,7 +4,7 @@
     "A phrase code is   pronoun + helper + x + verb.   The x means not and is optional. The verb is optional too.",
     "  i + c + kn      = ickn     I can know          w + slx + cr   = wslxcr   we shouldn't create",
     "  i + dx + kn     = idxkn    I don't know        it + b + wk    = itbwk    it is working",
-    "  ty + h + cr     = tyhcr    they have created   it + sl + b    = itslb    it should be",
+    "  y + h + cr      = yhcr     they have created   it + sl + b    = itslb    it should be",
     "  i + b           = ib       I am                it + dx        = itdx     it doesn't",
     "The verb part is the verb's OWN code from your dictionary (know = kn, create = cr), so there is nothing new to learn per verb.",
     "A verb with no code is spelled out in full (see, get, go, add). Set 'code' on a verb to choose one.",
@@ -33,9 +33,9 @@
   "beats_rule_codes": true,
   "pronouns": {
     "i":  {"word": "I",    "person": "1s"},
-    "y":  {"word": "you",  "person": "2"},
+    "u":  {"word": "you",  "person": "2"},
     "w":  {"word": "we",   "person": "1p"},
-    "ty": {"word": "they", "person": "3p"},
+    "y":  {"word": "they", "person": "3p"},
     "it": {"word": "it",   "person": "3s"},
     "ts": {"word": "this", "person": "3s"},
     "tt": {"word": "that", "person": "3s"},
@@ -61,10 +61,10 @@
     "mit": {"name": "might", "verb": "base", "forms": {"*": "might"}},
     "mst": {"name": "must",  "verb": "base", "forms": {"*": "must"}}
   },
-  "exceptions": {"there is": "teri", "I like": "ili", "can we do": "cwdo", "I can do": "icdo", "we have done": "whdn", "I still don't": "isld", "should I do": "shid"},
+  "exceptions": {"there is": "teri", "I like": "ili", "can we do": "cwdo", "I can do": "icdo", "we have done": "whdn", "you did": "udid", "you see": "usee", "you make": "umk", "you give": "ugv", "you change": "uchg", "you run": "urun", "we were": "wwre", "we run": "wrun", "would you": "wldu", "can you do": "cudo", "I still don't": "isld", "should I do": "shid"},
   "questions": {
-    "_about": "Helper first: helper + (x) + pronoun + verb. c + i = ci can I, is + tt = istt is that, dd + y = ddy did you, c + y + mk = cymk can you make. 'alt' is the helper's code when the first one is taken. 'bare' pronouns get no verb (do it, have this).",
-    "verb_pronouns": ["i", "y", "w", "ty", "it"],
+    "_about": "Helper first: helper + (x) + pronoun + verb. c + i = ci can I, is + tt = istt is that, dd + u = ddu did you, c + u + cr = cucr can you create. 'alt' is the helper's code when the first one is taken. 'bare' pronouns get no verb (do it, have this).",
+    "verb_pronouns": ["i", "u", "w", "y", "it"],
     "exceptions": {"is it": "iit", "is there": "isr", "are there": "rth", "do this": "dths", "does this": "dsths", "do we": "dwe", "should we": "shwe"},
     "helpers": {
       "c":  {"verb": "base", "forms": {"*": "can"}, "not": {"*": "can't"}, "alt": "cn"},
